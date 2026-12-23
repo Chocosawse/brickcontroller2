@@ -1,7 +1,6 @@
 ﻿using BrickController2.Helpers;
 using System;
 using System.Collections.Generic;
-using System.Numerics;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -70,8 +69,8 @@ namespace BrickController2.DeviceManagement
 
         public virtual bool HasAccelerometer => false;
 
-        /// <summary>Raised on a background thread with the acceleration in g, gravity included.</summary>
-        public event Action<Device, Vector3>? AccelerationReceived;
+        /// <summary>Raised on a background thread.</summary>
+        public event Action<MotionSample>? MotionSampleReceived;
 
         public abstract int NumberOfChannels { get; }
         public virtual int NumberOfOutputLevels => 1;
@@ -128,9 +127,9 @@ namespace BrickController2.DeviceManagement
             return Name;
         }
 
-        protected void RaiseAccelerationReceived(Vector3 acceleration)
+        protected void RaiseMotionSampleReceived(MotionSample sample)
         {
-            AccelerationReceived?.Invoke(this, acceleration);
+            MotionSampleReceived?.Invoke(sample);
         }
 
         protected void CheckChannel(int channel)

@@ -73,6 +73,25 @@
                                     <controls:ExtendedSlider Grid.Column="1" Value="{Binding RoadFeedbackScale}" Minimum="0" Maximum="200" Step="10" MinimumTrackColor="LightGray"/>
                                     <Label Grid.Column="2" Text="{Binding RoadFeedbackScale, StringFormat='{0}%'}" HorizontalTextAlignment="End" VerticalOptions="Center"/>
                                 </Grid>
+                                <Grid ColumnSpacing="6" RowSpacing="4" Margin="0,0,0,10" IsVisible="{Binding IsRoadFeedbackEnabled}">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="2*"/>
+                                        <ColumnDefinition Width="3*"/>
+                                        <ColumnDefinition Width="50"/>
+                                    </Grid.ColumnDefinitions>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="Auto"/>
+                                    </Grid.RowDefinitions>
+                                    <Label Grid.Column="0" Grid.Row="0" Text="{extensions:Translate VibrationThreshold}" VerticalOptions="Center"/>
+                                    <controls:ExtendedSlider Grid.Column="1" Grid.Row="0" Value="{Binding RoadFeedbackThreshold}" Minimum="0" Maximum="100" Step="2" MinimumTrackColor="LightGray"/>
+                                    <Label Grid.Column="2" Grid.Row="0" Text="{Binding RoadFeedbackThreshold}" HorizontalTextAlignment="End" VerticalOptions="Center"/>
+                                    <Label Grid.Column="0" Grid.Row="1" Text="{extensions:Translate RoadLevel}" VerticalOptions="Center"/>
+                                    <!-- The margin aligns the bar with the track of the slider above -->
+                                    <ProgressBar Grid.Column="1" Grid.Row="1" Progress="{Binding RoadFeedbackLevel}" ProgressColor="Green" Margin="16,0" VerticalOptions="Center"/>
+                                </Grid>
+                                <Button Text="{Binding RecordingButtonText}" Command="{Binding ToggleRecordingCommand}" Style="{StaticResource PickerButtonStyle}"/>
+                                <Button Text="{extensions:Translate SaveRecording}" Command="{Binding SaveRecordingCommand}" IsVisible="{Binding HasUnsavedRecording}" Style="{StaticResource PickerButtonStyle}" Margin="0,8,0,0"/>
                                 <BoxView Style="{StaticResource DividerBoxViewStyle}" Margin="0,4,0,4"/>
                             </StackLayout>
                         </StackLayout>

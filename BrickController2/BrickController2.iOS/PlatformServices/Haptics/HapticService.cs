@@ -1,20 +1,40 @@
 ﻿using System;
+using System.Collections.Generic;
+using System.Linq;
 using BrickController2.PlatformServices.Haptics;
 using CoreFoundation;
 using CoreHaptics;
-using UIKit;
+using Foundation;
 
 namespace BrickController2.iOS.PlatformServices.Haptics
 {
     public class HapticService : IHapticService
     {
-        private UIImpactFeedbackGenerator? _generator;
+        private const float ImpactSharpness = 1.0f;
+        private const float TextureSharpness = 0.6f;
+
+        private CHHapticEngine? _engine;
+        private ICHHapticPatternPlayer? _player;
 
         public bool IsSupported { get; } =
             OperatingSystem.IsIOSVersionAtLeast(13) && CHHapticEngine.GetHardwareCapabilities().SupportsHaptics;
 
-        // The length of an impact is fixed on iOS, so the duration is not used
-        public void Vibrate(float intensity, TimeSpan duration)
+        public void PlayImpact(float strength)
+        {
+            Play(new[] { new HapticTick(0, 0, strength) }, ImpactSharpness);
+        }
+
+        public void PlayTexture(IReadOnlyList<HapticTick> ticks)
+        {
+            Play(ticks, TextureSharpness);
+        }
+
+        public void Cancel()
+        {
+            DispatchQueue.MainQueue.DispatchAsync(StopPlayer);
+        }
+
+        private void Play(IReadOnlyList<HapticTick> ticks, float sharpness)
         {
             if (!IsSupported)
             {
@@ -23,17 +43,48 @@ namespace BrickController2.iOS.PlatformServices.Haptics
 
             DispatchQueue.MainQueue.DispatchAsync(() =>
             {
-                if (OperatingSystem.IsIOSVersionAtLeast(13))
+                StopPlayer();
+
+                if (_engine is null)
                 {
-                    _generator ??= new UIImpactFeedbackGenerator(UIImpactFeedbackStyle.Heavy);
-                    _generator.ImpactOccurred(intensity);
-                    _generator.Prepare();
+                    _engine = new CHHapticEngine(out var engineError);
+                    if (engineError is not null)
+                    {
+                        _engine = null;
+                        return;
+                    }
+
+                    _engine.AutoShutdownEnabled = true;
+                }
+
+                var time = 0.0;
+                var events = new List<CHHapticEvent>();
+                foreach (var tick in ticks)
+                {
+                    events.Add(new CHHapticEvent(
+                        CHHapticEventType.HapticTransient,
+                        new[]
+                        {
+                            new CHHapticEventParameter(CHHapticEventParameterId.HapticIntensity, tick.Strength),
+                            new CHHapticEventParameter(CHHapticEventParameterId.HapticSharpness, sharpness)
+                        },
+                        time));
+                    time += (tick.DurationMs + tick.PauseMs) / 1000.0;
+                }
+
+                var pattern = new CHHapticPattern(events.ToArray(), Array.Empty<CHHapticDynamicParameter>(), out var patternError);
+                if (patternError is null && _engine.Start(out _))
+                {
+                    _player = _engine.CreatePlayer(pattern, out _);
+                    _player?.Start(0, out _);
                 }
             });
         }
 
-        public void Cancel()
+        private void StopPlayer()
         {
+            _player?.Stop(0, out _);
+            _player = null;
         }
     }
 }
