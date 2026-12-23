@@ -570,4 +570,13 @@
   <data name="SaveRecording" xml:space="preserve">
     <value>Felvétel mentése</value>
   </data>
+  <data name="StepperStartAngle" xml:space="preserve">
+    <value>Kezdőszög</value>
+  </data>
+  <data name="StepperStartAngleExplanation" xml:space="preserve">
+    <value>A motor minden csatlakozáskor erre a szögre fordul. Kikapcsolva az aktuális helyzetéből indul.</value>
+  </data>
+  <data name="TurnToStartAngle" xml:space="preserve">
+    <value>Fordulás a kezdőszögre</value>
+  </data>
 </root>

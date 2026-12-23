@@ -13,6 +13,8 @@ namespace BrickController2.DeviceManagement
     internal class BuWizz3Device : BluetoothDevice
     {
         private const int MAX_SEND_ATTEMPTS = 10;
+        private const int STEPPER_START_ANGLE_TOLERANCE = 5;
+        private const int STEPPER_START_MAX_NOTIFICATIONS = 60;
         private const int NUMBER_OF_PU_PORTS = 4;
         private const float ACCELEROMETER_G_PER_LSB = 0.000488f;
 
@@ -35,6 +37,7 @@ namespace BrickController2.DeviceManagement
         private readonly int[] _maxServoAngles = new int[NUMBER_OF_PU_PORTS];
         private readonly int[] _servoBaseAngles = new int[NUMBER_OF_PU_PORTS];
         private readonly int[] _stepperAngles = new int[NUMBER_OF_PU_PORTS];
+        private readonly int?[] _stepperStartAngles = new int?[NUMBER_OF_PU_PORTS];
 
         private readonly int[] _servoBiasAngles = new int[NUMBER_OF_PU_PORTS];
         private readonly int[] _currentStepperAngles = new int[NUMBER_OF_PU_PORTS];
@@ -102,6 +105,11 @@ namespace BrickController2.DeviceManagement
                     _maxServoAngles[channel] = channelConfig.ChannelOutputType == ChannelOutputType.ServoMotor ? channelConfig.MaxServoAngle : 0;
                     _servoBaseAngles[channel] = channelConfig.ChannelOutputType == ChannelOutputType.ServoMotor ? channelConfig.ServoBaseAngle : 0;
                     _stepperAngles[channel] = channelConfig.ChannelOutputType == ChannelOutputType.StepperMotor ? channelConfig.StepperAngle : 0;
+
+                    // A stepper can be controlled by more actions, it is enough to set the start angle for one of them
+                    _stepperStartAngles[channel] = channelConfig.ChannelOutputType == ChannelOutputType.StepperMotor ?
+                        channelConfigurations.Where(c => c.Channel == channel).Select(c => c.StepperStartAngle).FirstOrDefault(a => a.HasValue) :
+                        null;
                 }
             }
 
@@ -261,6 +269,8 @@ namespace BrickController2.DeviceManagement
                 result = result && await ResetMotorRampUpDownAsync(token).ConfigureAwait(false);
                 result = result && await SetServoReferencesAsync(new[] { 0, 0, 0, 0 }, token).ConfigureAwait(false);
 
+                var servoRefs = new int[NUMBER_OF_PU_PORTS];
+
                 // Need to set the modes a couple of times to take effect
                 for (int i = 0; i < 4; i++)
                 {
@@ -268,12 +278,11 @@ namespace BrickController2.DeviceManagement
 
                     result = result && await SetPuPortModesAsync(token).ConfigureAwait(false);
 
-                    var servoRefs = new int[NUMBER_OF_PU_PORTS];
                     for (int channel = 0; channel < NUMBER_OF_PU_PORTS; channel++)
                     {
-                        servoRefs[channel] = CalculateServoReference(_absolutePositions[channel], _relativePositions[channel], _servoBaseAngles[channel]);
+                        servoRefs[channel] = CalculateServoReference(_absolutePositions[channel], _relativePositions[channel], _stepperStartAngles[channel] ?? _servoBaseAngles[channel]);
 
-                        if (_channelOutputTypes[channel] == ChannelOutputType.ServoMotor)
+                        if (IsPositionServo(channel))
                         {
                             result = result && await SetDefaultPidParametersAsync(channel, true, token).ConfigureAwait(false);
                         }
@@ -286,6 +295,7 @@ namespace BrickController2.DeviceManagement
                 result = result && await WaitForNextCharacteristicNotificationAsync(token).ConfigureAwait(false);
                 _relativePositions.CopyTo(_servoBiasAngles, 0);
                 _relativePositions.CopyTo(_currentStepperAngles, 0);
+                result = result && await WaitForStepperStartAnglesAsync(servoRefs, token).ConfigureAwait(false);
 
                 return true;
             }
@@ -293,6 +303,32 @@ namespace BrickController2.DeviceManagement
             {
                 return false;
             }
+        }
+
+        private bool IsPositionServo(int channel)
+        {
+            return _channelOutputTypes[channel] == ChannelOutputType.ServoMotor || _stepperStartAngles[channel].HasValue;
+        }
+
+        private async Task<bool> WaitForStepperStartAnglesAsync(int[] references, CancellationToken token)
+        {
+            var channels = Enumerable.Range(0, NUMBER_OF_PU_PORTS).Where(c => _stepperStartAngles[c].HasValue).ToList();
+            var result = true;
+
+            for (int i = 0; i < STEPPER_START_MAX_NOTIFICATIONS && result && channels.Any(c => !IsAtReference(c)); i++)
+            {
+                result = await WaitForNextCharacteristicNotificationAsync(token).ConfigureAwait(false);
+            }
+
+            foreach (var channel in channels)
+            {
+                // Continue from the current position when the motor is blocked, not to stress the plastic
+                _currentStepperAngles[channel] = IsAtReference(channel) ? references[channel] : _relativePositions[channel];
+            }
+
+            return result;
+
+            bool IsAtReference(int channel) => Math.Abs(_relativePositions[channel] - references[channel]) <= STEPPER_START_ANGLE_TOLERANCE;
         }
 
         protected override async Task ProcessOutputsAsync(CancellationToken token)
@@ -567,6 +603,8 @@ namespace BrickController2.DeviceManagement
             {
                 buffer[1 + channel] = _channelOutputTypes[channel] switch
                 {
+                    // The start angle needs the same position control as servos have
+                    ChannelOutputType.StepperMotor when IsPositionServo(channel) => 0x15,
                     ChannelOutputType.ServoMotor => 0x15,
                     ChannelOutputType.StepperMotor => 0x16, // Not sure about this
                     _ => 0x10

@@ -22,6 +22,8 @@ namespace BrickController2.UI.ViewModels
 
         private int _servoBaseAngle;
         private bool _isStepperFeedbackEnabled;
+        private bool _isStepperStartAngleEnabled;
+        private int _stepperStartAngle;
 
         public ChannelSetupPageViewModel(
             INavigationService navigationService,
@@ -38,10 +40,13 @@ namespace BrickController2.UI.ViewModels
             Action = parameters.Get<ControllerAction>("controlleraction");
             ServoBaseAngle = Action.ServoBaseAngle;
             IsStepperFeedbackEnabled = Action.IsStepperFeedbackEnabled;
+            IsStepperStartAngleEnabled = Action.StepperStartAngle.HasValue;
+            StepperStartAngle = Action.StepperStartAngle ?? 0;
 
             SaveChannelSettingsCommand = new SafeCommand(async () => await SaveChannelSettingsAsync(), () => !_dialogService.IsDialogOpen);
             AutoCalibrateServoCommand = new SafeCommand(async () => await AutoCalibrateServoAsync(), () => Device.CanAutoCalibrateOutput(Action.Channel));
-            ResetServoBaseCommand = new SafeCommand(async () => await ResetServoBaseAngleAsync(), () => Device.CanResetOutput(Action.Channel));
+            ResetServoBaseCommand = new SafeCommand(async () => await TurnToAngleAsync(ServoBaseAngle), () => Device.CanResetOutput(Action.Channel));
+            TurnToStepperStartAngleCommand = new SafeCommand(async () => await TurnToAngleAsync(StepperStartAngle), () => Device.CanResetOutput(Action.Channel));
             ResyncStepperPositionCommand = new SafeCommand(async () => await ResyncStepperPositionAsync(), () => Device.CanResyncStepperPosition(Action.Channel));
         }
 
@@ -60,9 +65,22 @@ namespace BrickController2.UI.ViewModels
             set { _isStepperFeedbackEnabled = value; RaisePropertyChanged(); }
         }
 
+        public bool IsStepperStartAngleEnabled
+        {
+            get { return _isStepperStartAngleEnabled; }
+            set { _isStepperStartAngleEnabled = value; RaisePropertyChanged(); }
+        }
+
+        public int StepperStartAngle
+        {
+            get { return _stepperStartAngle; }
+            set { _stepperStartAngle = value; RaisePropertyChanged(); }
+        }
+
         public ICommand SaveChannelSettingsCommand { get; }
         public ICommand AutoCalibrateServoCommand { get; }
         public ICommand ResetServoBaseCommand { get; }
+        public ICommand TurnToStepperStartAngleCommand { get; }
         public ICommand ResyncStepperPositionCommand { get; }
 
         public override async void OnAppearing()
@@ -130,7 +148,8 @@ namespace BrickController2.UI.ViewModels
                                         MaxServoAngle = Action.MaxServoAngle,
                                         ServoBaseAngle = Action.ServoBaseAngle,
                                         StepperAngle = Action.StepperAngle,
-                                        IsStepperFeedbackEnabled = Action.IsStepperFeedbackEnabled
+                                        IsStepperFeedbackEnabled = Action.IsStepperFeedbackEnabled,
+                                        StepperStartAngle = Action.StepperStartAngle
                                     }
                                 };
 
@@ -193,6 +212,7 @@ namespace BrickController2.UI.ViewModels
         {
             Action.ServoBaseAngle = ServoBaseAngle;
             Action.IsStepperFeedbackEnabled = IsStepperFeedbackEnabled;
+            Action.StepperStartAngle = IsStepperStartAngleEnabled ? StepperStartAngle : null;
             await NavigationService.NavigateModalBackAsync();
         }
 
@@ -214,13 +234,13 @@ namespace BrickController2.UI.ViewModels
                 _disappearingTokenSource?.Token ?? default);
         }
 
-        private async Task ResetServoBaseAngleAsync()
+        private async Task TurnToAngleAsync(int angle)
         {
             await _dialogService.ShowProgressDialogAsync(
                 false,
                 async (progressDialog, token) =>
                 {
-                    await Device.ResetOutputAsync(Action.Channel, ServoBaseAngle / 180F, token);
+                    await Device.ResetOutputAsync(Action.Channel, angle / 180F, token);
                 },
                 Translate("Reseting"),
                 null,

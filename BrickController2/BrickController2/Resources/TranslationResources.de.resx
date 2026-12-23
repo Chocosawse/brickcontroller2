@@ -549,4 +549,13 @@
   <data name="SaveRecording" xml:space="preserve">
     <value>Aufzeichnung speichern</value>
   </data>
+  <data name="StepperStartAngle" xml:space="preserve">
+    <value>Startwinkel</value>
+  </data>
+  <data name="StepperStartAngleExplanation" xml:space="preserve">
+    <value>Der Motor dreht sich bei jedem Verbinden auf diesen Winkel. Wenn deaktiviert, startet er an der aktuellen Position.</value>
+  </data>
+  <data name="TurnToStartAngle" xml:space="preserve">
+    <value>Zum Startwinkel drehen</value>
+  </data>
 </root>

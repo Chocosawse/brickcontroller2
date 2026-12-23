@@ -277,7 +277,8 @@ namespace BrickController2.UI.ViewModels
                                         MaxServoAngle = ca.MaxServoAngle,
                                         ServoBaseAngle = ca.ServoBaseAngle,
                                         StepperAngle = ca.StepperAngle,
-                                        IsStepperFeedbackEnabled = ca.IsStepperFeedbackEnabled
+                                        IsStepperFeedbackEnabled = ca.IsStepperFeedbackEnabled,
+                                        StepperStartAngle = ca.StepperStartAngle
                                     });
 
                                 await deviceToConnectTo.ConnectAsync(

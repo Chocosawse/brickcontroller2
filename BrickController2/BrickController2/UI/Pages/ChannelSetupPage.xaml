@@ -127,6 +127,27 @@
 
                             <BoxView Style="{StaticResource DividerBoxViewStyle}" Margin="0,4,0,4"/>
 
+                            <Grid ColumnSpacing="6" Margin="0,10">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="2*"/>
+                                    <ColumnDefinition Width="3*"/>
+                                </Grid.ColumnDefinitions>
+
+                                <Label Grid.Column="0" Text="{extensions:Translate StepperStartAngle}" VerticalOptions="Center"/>
+                                <controls:CheckBox Grid.Column="1" Checked="{Binding IsStepperStartAngleEnabled}" HorizontalOptions="End"/>
+                            </Grid>
+                            <Label Text="{extensions:Translate StepperStartAngleExplanation}" FontSize="Small"/>
+                            <StackLayout IsVisible="{Binding IsStepperStartAngleEnabled}" Margin="0,10,0,0">
+                                <StackLayout Orientation="Horizontal">
+                                    <controls:ExtendedSlider Value="{Binding StepperStartAngle}" Minimum="-180" Maximum="179" Step="5" HorizontalOptions="FillAndExpand" MinimumTrackColor="LightGray"/>
+                                    <Label Text="{Binding StepperStartAngle}" WidthRequest="40" HorizontalOptions="End" HorizontalTextAlignment="End"/>
+                                    <Label Text="°"/>
+                                </StackLayout>
+                                <Button Text="{extensions:Translate TurnToStartAngle}" Command="{Binding TurnToStepperStartAngleCommand}" Margin="0,20,0,0"/>
+                            </StackLayout>
+
+                            <BoxView Style="{StaticResource DividerBoxViewStyle}" Margin="0,4,0,4"/>
+
                             <Label Text="{extensions:Translate ResyncStepperPositionExplanation}" Margin="0, 10, 0, 0" FontSize="Small"/>
                             <Button Text="{extensions:Translate ResyncPosition}" Command="{Binding ResyncStepperPositionCommand}" Margin="0, 20, 0, 0"/>
 

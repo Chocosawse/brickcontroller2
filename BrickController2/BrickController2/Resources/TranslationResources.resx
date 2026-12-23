@@ -582,4 +582,13 @@
   <data name="SaveRecording" xml:space="preserve">
     <value>Save recording</value>
   </data>
+  <data name="StepperStartAngle" xml:space="preserve">
+    <value>Starting angle</value>
+  </data>
+  <data name="StepperStartAngleExplanation" xml:space="preserve">
+    <value>The motor turns to this angle every time the device connects. When off, it starts from its current position.</value>
+  </data>
+  <data name="TurnToStartAngle" xml:space="preserve">
+    <value>Turn to starting angle</value>
+  </data>
 </root>
