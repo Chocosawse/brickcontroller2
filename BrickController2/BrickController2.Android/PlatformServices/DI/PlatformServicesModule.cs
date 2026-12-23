@@ -1,5 +1,6 @@
 ﻿using Autofac;
 using BrickController2.Droid.PlatformServices.BluetoothLE;
+using BrickController2.Droid.PlatformServices.FileSave;
 using BrickController2.Droid.PlatformServices.GameController;
 using BrickController2.Droid.PlatformServices.Haptics;
 using BrickController2.Droid.PlatformServices.Infrared;
@@ -8,6 +9,7 @@ using BrickController2.Droid.PlatformServices.Permission;
 using BrickController2.Droid.PlatformServices.SharedFileStorage;
 using BrickController2.Droid.PlatformServices.Versioning;
 using BrickController2.PlatformServices.BluetoothLE;
+using BrickController2.PlatformServices.FileSave;
 using BrickController2.PlatformServices.GameController;
 using BrickController2.PlatformServices.Haptics;
 using BrickController2.PlatformServices.Infrared;
@@ -22,6 +24,7 @@ namespace BrickController2.Droid.PlatformServices.DI
     {
         protected override void Load(ContainerBuilder builder)
         {
+            builder.RegisterType<FileSaveService>().AsSelf().As<IFileSaveService>().SingleInstance();
             builder.RegisterType<HapticService>().As<IHapticService>().SingleInstance();
             builder.RegisterType<InfraredService>().As<IInfraredService>().SingleInstance();
             builder.RegisterType<GameControllerService>().AsSelf().As<IGameControllerService>().SingleInstance();

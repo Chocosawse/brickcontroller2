@@ -378,6 +378,85 @@ namespace BrickController2.CreationManagement
             }
         }
 
+        public async Task<(int CreationCount, int SequenceCount)> AddMissingCreationsAndSequencesAsync(IEnumerable<Creation> creations, IEnumerable<Sequence> sequences)
+        {
+            using (await _asyncLock.LockAsync())
+            {
+                var sequenceCount = 0;
+                var creationCount = 0;
+                var sequenceNameMap = new Dictionary<string, string>();
+
+                foreach (var sequence in sequences)
+                {
+                    var originalName = sequence.Name;
+
+                    if (TryGetNameToAdd(originalName, Sequences, s => s.Name, s => HasSameContent(s, sequence), out var name))
+                    {
+                        sequence.Name = name;
+                        await _creationRepository.InsertSequenceAsync(sequence);
+                        Sequences.Add(sequence);
+                        sequenceCount++;
+                    }
+
+                    sequenceNameMap[originalName] = name;
+                }
+
+                foreach (var creation in creations)
+                {
+                    foreach (var controllerAction in creation.ControllerProfiles.SelectMany(p => p.ControllerEvents).SelectMany(e => e.ControllerActions))
+                    {
+                        if (sequenceNameMap.TryGetValue(controllerAction.SequenceName ?? string.Empty, out var sequenceName))
+                        {
+                            controllerAction.SequenceName = sequenceName;
+                        }
+                    }
+
+                    var profilesJson = JsonConvert.SerializeObject(creation.ControllerProfiles);
+
+                    if (TryGetNameToAdd(creation.Name, Creations, c => c.Name, c => JsonConvert.SerializeObject(c.ControllerProfiles) == profilesJson, out var name))
+                    {
+                        creation.Name = name;
+                        await _creationRepository.InsertCreationAsync(creation);
+                        Creations.Add(creation);
+                        creationCount++;
+                    }
+                }
+
+                return (creationCount, sequenceCount);
+            }
+        }
+
+        /// <returns>False when an item with the same content already exists, in which case name is the name of that item.</returns>
+        private static bool TryGetNameToAdd<T>(string originalName, IEnumerable<T> existingItems, System.Func<T, string> getName, System.Func<T, bool> hasSameContent, out string name)
+        {
+            name = originalName;
+
+            for (var suffix = 1; ; suffix++)
+            {
+                var candidate = name;
+                var itemsWithSameName = existingItems.Where(i => getName(i) == candidate).ToList();
+
+                if (itemsWithSameName.Count == 0)
+                {
+                    return true;
+                }
+
+                if (itemsWithSameName.Any(hasSameContent))
+                {
+                    return false;
+                }
+
+                name = $"{originalName} {suffix}";
+            }
+        }
+
+        private static bool HasSameContent(Sequence a, Sequence b)
+        {
+            return a.Loop == b.Loop &&
+                a.Interpolate == b.Interpolate &&
+                a.ControlPoints.Select(cp => (cp.Value, cp.DurationMs)).SequenceEqual(b.ControlPoints.Select(cp => (cp.Value, cp.DurationMs)));
+        }
+
         public async Task ExportSequenceAsync(Sequence sequence, string sequenceFilename)
         {
             using (await _asyncLock.LockAsync())

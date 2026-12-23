@@ -543,4 +543,28 @@
   <data name="VibrationScale" xml:space="preserve">
     <value>Vibration strength</value>
   </data>
+  <data name="Configuration" xml:space="preserve">
+    <value>Configuration</value>
+  </data>
+  <data name="ConfigurationDescription" xml:space="preserve">
+    <value>Save all creations, sequences and devices to a file. Loading a file adds what is missing and keeps everything you already have.</value>
+  </data>
+  <data name="SaveConfiguration" xml:space="preserve">
+    <value>Save to file</value>
+  </data>
+  <data name="LoadConfiguration" xml:space="preserve">
+    <value>Load from file</value>
+  </data>
+  <data name="ConfigurationSaved" xml:space="preserve">
+    <value>The configuration has been saved.</value>
+  </data>
+  <data name="ConfigurationLoaded" xml:space="preserve">
+    <value>Added creations: {0}, sequences: {1}, devices: {2}.</value>
+  </data>
+  <data name="FailedToSaveConfiguration" xml:space="preserve">
+    <value>Failed to save the configuration.</value>
+  </data>
+  <data name="FailedToLoadConfiguration" xml:space="preserve">
+    <value>Failed to load the configuration. Please choose a file saved by BrickController2.</value>
+  </data>
 </root>

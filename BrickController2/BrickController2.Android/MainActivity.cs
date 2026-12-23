@@ -1,4 +1,5 @@
 ﻿using Android.App;
+using Android.Content;
 using Android.Content.PM;
 using Android.OS;
 using Android.Runtime;
@@ -6,6 +7,7 @@ using Android.Views;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Maui;
 using Microsoft.Maui.ApplicationModel;
+using BrickController2.Droid.PlatformServices.FileSave;
 using BrickController2.Droid.PlatformServices.GameController;
 
 namespace BrickController2.Droid
@@ -24,10 +26,12 @@ namespace BrickController2.Droid
     public class MainActivity : MauiAppCompatActivity
     {
         private GameControllerService _gameControllerService;
+        private FileSaveService _fileSaveService;
 
         public MainActivity()
         {
             _gameControllerService = IPlatformApplication.Current!.Services.GetRequiredService<GameControllerService>()!;
+            _fileSaveService = IPlatformApplication.Current!.Services.GetRequiredService<FileSaveService>()!;
         }
 
         protected override void OnCreate(Bundle? bundle)
@@ -65,6 +69,12 @@ namespace BrickController2.Droid
             }
 
             return base.OnGenericMotionEvent(e);
+        }
+
+        protected override void OnActivityResult(int requestCode, [GeneratedEnum] Result resultCode, Intent? data)
+        {
+            base.OnActivityResult(requestCode, resultCode, data);
+            _fileSaveService.OnActivityResult(requestCode, resultCode, data);
         }
 
         public override void OnRequestPermissionsResult(int requestCode, string[] permissions, [GeneratedEnum] Permission[] grantResults)
