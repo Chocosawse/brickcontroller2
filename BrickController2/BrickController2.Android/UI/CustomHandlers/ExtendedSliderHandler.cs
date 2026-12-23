@@ -23,6 +23,9 @@ namespace BrickController2.Android.UI.CustomHandlers
         {
             base.ConnectHandler(platformView);
 
+            // A focused SeekBar would consume the D-pad keys of the game controller
+            platformView.Focusable = false;
+
             platformView.StartTrackingTouch += StartTrackingTouch;
             platformView.StopTrackingTouch += StopTrackingTouch;
             platformView.ProgressChanged += ProgressChanged;
