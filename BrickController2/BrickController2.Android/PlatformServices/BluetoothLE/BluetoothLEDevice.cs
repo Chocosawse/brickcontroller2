@@ -394,6 +394,9 @@ namespace BrickController2.Droid.PlatformServices.BluetoothLE
                         }
                     }
 
+                    // The default connection interval delays both the control commands and the sensor data by up to 60ms
+                    _bluetoothGatt?.RequestConnectionPriority(GattConnectionPriority.High);
+
                     State = BluetoothLEDeviceState.Connected;
                     _connectCompletionSource?.TrySetResult(services);
                 }
