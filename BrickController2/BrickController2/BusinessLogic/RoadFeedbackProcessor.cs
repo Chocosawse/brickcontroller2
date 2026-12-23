@@ -18,17 +18,22 @@ namespace BrickController2.BusinessLogic
     {
         // Tuned for the 20Hz sample rate of BuWizz 3
         private const float LevelSmoothing = 0.15f;
-        private const int RecentJoltCount = 7;
+
+        // Long enough that the series of jolts of a crash stays a minority
+        private const int RecentJoltCount = 15;
         private const long MaxSampleGapMs = 500;
 
         // A bump is at least two changes, up and down, and has to be felt as one
-        private const long ImpactHoldOffMs = 160;
+        private const long ImpactHoldOffMs = 250;
         private const float ImpactMargin = 0.25f;
-        private const float ImpactToLevelRatio = 2.5f;
-        private const float ImpactFullScale = 2.0f;
-        private const float ImpactMinStrength = 0.35f;
+        private const float ImpactToMedianRatio = 2.5f;
+        private const float ImpactFullScale = 1.0f;
+        private const float ImpactMinStrength = 0.6f;
 
-        private const float TextureFullScale = 0.6f;
+        // Texture stays weaker than any impact, otherwise impacts would not stand out
+        private const float TextureFullScale = 0.4f;
+        private const float TextureMinStrength = 0.1f;
+        private const float TextureMaxStrength = 0.45f;
         private const float TextureHysteresis = 0.8f;
 
         private readonly Queue<float> _recentJolts = new Queue<float>();
@@ -52,9 +57,13 @@ namespace BrickController2.BusinessLogic
             }
 
             var jolt = Vector3.Distance(sample.Acceleration, lastSample.Acceleration);
-            var impactLimit = Math.Max(threshold + ImpactMargin, ImpactToLevelRatio * MathF.Sqrt(_meanSquare));
 
-            var isImpact = jolt > impactLimit && sample.TimestampMs - _lastImpactMs >= ImpactHoldOffMs;
+            // The median ignores single impacts, which must not be felt as rough road afterwards, but follows sustained roughness
+            var median = _recentJolts.Count > 0 ? _recentJolts.OrderBy(j => j).ElementAt(_recentJolts.Count / 2) : jolt;
+            var isJoltOutstanding = jolt > ImpactToMedianRatio * median;
+            var isImpact = isJoltOutstanding &&
+                jolt > threshold + ImpactMargin &&
+                sample.TimestampMs - _lastImpactMs >= ImpactHoldOffMs;
 
             if (_recentJolts.Count == RecentJoltCount)
             {
@@ -62,9 +71,7 @@ namespace BrickController2.BusinessLogic
             }
             _recentJolts.Enqueue(jolt);
 
-            // The median ignores a single impact, which must not be felt as rough road afterwards, but follows sustained roughness
-            var median = _recentJolts.OrderBy(j => j).ElementAt(_recentJolts.Count / 2);
-            var limitedJolt = Math.Min(jolt, ImpactToLevelRatio * median);
+            var limitedJolt = isJoltOutstanding ? ImpactToMedianRatio * median : jolt;
             _meanSquare += LevelSmoothing * (limitedJolt * limitedJolt - _meanSquare);
 
             var level = MathF.Sqrt(_meanSquare);
@@ -77,7 +84,9 @@ namespace BrickController2.BusinessLogic
                 impact = Math.Clamp(ImpactMinStrength + (1 - ImpactMinStrength) * jolt / ImpactFullScale, 0f, 1f);
             }
 
-            var texture = _isTextureActive ? MathF.Sqrt(Math.Clamp(level / TextureFullScale, 0f, 1f)) : 0f;
+            var texture = _isTextureActive ?
+                TextureMinStrength + (TextureMaxStrength - TextureMinStrength) * Math.Min(level / TextureFullScale, 1f) :
+                0f;
 
             return new RoadFeedback(level, impact, texture);
         }

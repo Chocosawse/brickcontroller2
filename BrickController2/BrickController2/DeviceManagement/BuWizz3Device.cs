@@ -185,6 +185,7 @@ namespace BrickController2.DeviceManagement
             }
 
             // Byte 10 - 15: Accelerometer X, Y, Z (signed 16 - bit each, 0.488 mg/LSB)
+            // The device sometimes sends all zeros instead of a measurement, even when it is standing still
             var acceleration = new Vector3(data.GetInt16(10), data.GetInt16(12), data.GetInt16(14)) * ACCELEROMETER_G_PER_LSB;
 
             // Byte 22 - 53: PoweredUp motor data structure(4x)
@@ -207,6 +208,11 @@ namespace BrickController2.DeviceManagement
             }
 
             _characteristicNotificationResetEvent.Set();
+
+            if (acceleration == Vector3.Zero)
+            {
+                return;
+            }
 
             sbyte[] outputs;
             lock (_outputLock)

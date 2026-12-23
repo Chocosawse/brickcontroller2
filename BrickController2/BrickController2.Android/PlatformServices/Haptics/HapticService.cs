@@ -14,11 +14,13 @@ namespace BrickController2.Droid.PlatformServices.Haptics
         private const int MinAmplitude = 30;
         private const int MaxAmplitude = 255;
         private const int MinDurationMs = 5;
-        private const int ImpactDurationMs = 25;
+
+        // The motor needs a few cycles to reach its full strength, shorter pulses feel like a tick
+        private const int MinImpactDurationMs = 25;
+        private const int MaxImpactDurationMs = 55;
 
         private readonly Vibrator? _vibrator;
         private readonly AudioAttributes? _audioAttributes;
-        private readonly bool _isClickSupported;
 
         public HapticService(Context context)
         {
@@ -31,8 +33,6 @@ namespace BrickController2.Droid.PlatformServices.Haptics
             if (vibrator is not null && vibrator.HasVibrator)
             {
                 _vibrator = vibrator;
-                _isClickSupported = OperatingSystem.IsAndroidVersionAtLeast(30) &&
-                    vibrator.AreAllPrimitivesSupported((int)VibrationEffectCompositionPrimitive.Click);
 
                 // Without the game usage the system treats it as touch feedback, which users often turn off
                 _audioAttributes = new AudioAttributes.Builder()
@@ -51,16 +51,8 @@ namespace BrickController2.Droid.PlatformServices.Haptics
                 return;
             }
 
-            if (_isClickSupported && OperatingSystem.IsAndroidVersionAtLeast(30))
-            {
-                var click = VibrationEffect.StartComposition()
-                    .AddPrimitive((int)VibrationEffectCompositionPrimitive.Click, strength)!
-                    .Compose();
-                Vibrate(click);
-                return;
-            }
-
-            PlayTexture(new[] { new HapticTick(ImpactDurationMs, 0, strength) });
+            var duration = MinImpactDurationMs + (int)(strength * (MaxImpactDurationMs - MinImpactDurationMs));
+            PlayTexture(new[] { new HapticTick(duration, 0, strength) });
         }
 
         public void PlayTexture(IReadOnlyList<HapticTick> ticks)

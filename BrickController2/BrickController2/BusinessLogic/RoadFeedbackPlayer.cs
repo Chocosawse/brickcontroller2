@@ -15,7 +15,8 @@ namespace BrickController2.BusinessLogic
         private const int PatternRefreshMs = 200;
         private const float RefreshStrengthChange = 0.15f;
 
-        private const int ImpactIsolationMs = 100;
+        // Silence after an impact, so that it is not perceived as one of the ticks
+        private const int ImpactIsolationMs = 220;
 
         private const int TickLengthMs = 8;
         private const float SlowTickIntervalMs = 50;
