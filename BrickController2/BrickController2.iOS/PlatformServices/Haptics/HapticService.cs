@@ -1,6 +1,5 @@
 ﻿using System;
 using System.Collections.Generic;
-using System.Linq;
 using BrickController2.PlatformServices.Haptics;
 using CoreFoundation;
 using CoreHaptics;
@@ -10,8 +9,7 @@ namespace BrickController2.iOS.PlatformServices.Haptics
 {
     public class HapticService : IHapticService
     {
-        private const float ImpactSharpness = 1.0f;
-        private const float TextureSharpness = 0.6f;
+        private const float Sharpness = 0.8f;
 
         private CHHapticEngine? _engine;
         private ICHHapticPatternPlayer? _player;
@@ -19,22 +17,12 @@ namespace BrickController2.iOS.PlatformServices.Haptics
         public bool IsSupported { get; } =
             OperatingSystem.IsIOSVersionAtLeast(13) && CHHapticEngine.GetHardwareCapabilities().SupportsHaptics;
 
-        public void PlayImpact(float strength)
-        {
-            Play(new[] { new HapticTick(0, 0, strength) }, ImpactSharpness);
-        }
-
-        public void PlayTexture(IReadOnlyList<HapticTick> ticks)
-        {
-            Play(ticks, TextureSharpness);
-        }
-
         public void Cancel()
         {
             DispatchQueue.MainQueue.DispatchAsync(StopPlayer);
         }
 
-        private void Play(IReadOnlyList<HapticTick> ticks, float sharpness)
+        public void Play(IReadOnlyList<HapticTick> ticks)
         {
             if (!IsSupported)
             {
@@ -66,7 +54,7 @@ namespace BrickController2.iOS.PlatformServices.Haptics
                         new[]
                         {
                             new CHHapticEventParameter(CHHapticEventParameterId.HapticIntensity, tick.Strength),
-                            new CHHapticEventParameter(CHHapticEventParameterId.HapticSharpness, sharpness)
+                            new CHHapticEventParameter(CHHapticEventParameterId.HapticSharpness, Sharpness)
                         },
                         time));
                     time += (tick.DurationMs + tick.PauseMs) / 1000.0;
