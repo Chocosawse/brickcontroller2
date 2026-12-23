@@ -5,14 +5,18 @@ on:
     branches: [ temp/android-apk-build ]
   workflow_dispatch:
 
-permissions:
-  contents: write
+permissions: {}
 
 jobs:
+  # Runs the project and its dependencies, so it must not have access to the signing key
   build:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - uses: actions/setup-dotnet@v4
         with:
@@ -20,59 +24,71 @@ jobs:
 
       - name: Pin .NET SDK to 8.0
         run: |
-          cat > global.json << 'EOF'
+          cat > global.json << 'JSON'
           {
             "sdk": {
               "version": "8.0.100",
               "rollForward": "latestFeature"
             }
           }
-          EOF
+          JSON
 
       - name: Install MAUI Android workload
         run: dotnet workload install maui-android
-
-      - name: Restore or create a persistent signing keystore
-        uses: actions/cache@v4
-        with:
-          path: temp-apk-build.keystore
-          key: temp-apk-build-keystore-v1
-
-      - name: Generate signing keystore if not already cached
-        run: |
-          if [ ! -f temp-apk-build.keystore ]; then
-            keytool -genkeypair -v \
-              -keystore temp-apk-build.keystore \
-              -storepass "temp-apk-build" \
-              -keypass "temp-apk-build" \
-              -alias "temp-apk-build" \
-              -keyalg RSA -keysize 2048 -validity 10000 \
-              -dname "CN=BrickController2 Temp Build, O=BrickController2, C=US"
-          fi
 
       - name: Build APK
         run: >
           dotnet build BrickController2/BrickController2.Android/BrickController2.Android.csproj
           -c Release -f net8.0-android -p:AndroidPackageFormat=apk
-          -p:AndroidKeyStore=true
-          -p:AndroidSigningKeyStore=${{ github.workspace }}/temp-apk-build.keystore
-          -p:AndroidSigningKeyAlias=temp-apk-build
-          -p:AndroidSigningKeyPass=temp-apk-build
-          -p:AndroidSigningStorePass=temp-apk-build
 
-      - name: Upload APK as artifact
+      - name: Upload APK for signing
         uses: actions/upload-artifact@v4
         with:
-          name: brickcontroller2-apk
+          name: apk-before-signing
           path: BrickController2/BrickController2.Android/bin/Release/net8.0-android/*-Signed.apk
           if-no-files-found: error
+          retention-days: 14
+
+  # Has access to the signing key, so it must not run any code of the project, its dependencies or third party actions
+  sign:
+    needs: build
+    runs-on: ubuntu-latest
+    environment: apk-signing
+    permissions:
+      actions: read
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Download APK
+        run: gh run download "$GITHUB_RUN_ID" --name apk-before-signing --dir apk
+
+      - name: Sign APK
+        env:
+          KEYSTORE_BASE64: ${{ secrets.APK_SIGNING_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.APK_SIGNING_KEYSTORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$KEYSTORE_PASSWORD" ]; then
+            echo "::error::The signing key is not set up. Run tools/create-signing-key.sh, add the secrets to the apk-signing environment, then re-run this job."
+            exit 1
+          fi
+
+          umask 077
+          keystore="$RUNNER_TEMP/signing.p12"
+          trap 'rm -f "$keystore"' EXIT
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$keystore"
+
+          build_tools="$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)"
+          "$build_tools/zipalign" -p -f 4 apk/*-Signed.apk aligned.apk
+          "$build_tools/apksigner" sign \
+            --ks "$keystore" --ks-type PKCS12 --ks-key-alias apk-signing --ks-pass env:KEYSTORE_PASSWORD \
+            --out BrickController2.apk aligned.apk
+          "$build_tools/apksigner" verify --print-certs BrickController2.apk
 
       - name: Publish APK as a release asset
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: |
-          APK_PATH=$(ls BrickController2/BrickController2.Android/bin/Release/net8.0-android/*-Signed.apk)
-          gh release create "temp-apk-build-${{ github.run_id }}" "$APK_PATH" \
-            --repo "${{ github.repository }}" \
-            --title "Temp APK build ${{ github.run_id }}" \
+          gh release create "temp-apk-build-$GITHUB_RUN_ID" BrickController2.apk \
+            --title "Temp APK build $GITHUB_RUN_ID" \
             --notes "Temporary Android APK build for local testing. Safe to delete."
