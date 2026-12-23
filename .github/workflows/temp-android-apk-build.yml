@@ -33,6 +33,15 @@ jobs:
           }
           JSON
 
+      # Android installs an app with a different id next to the regular one instead of replacing it
+      - name: Use a separate app id and name
+        working-directory: BrickController2/BrickController2.Android
+        run: |
+          sed -i 's/package="com.scn.BrickController2"/package="com.scn.BrickController2.test"/' Properties/AndroidManifest.xml
+          sed -i 's/Label = "BrickController2"/Label = "BC2 Test"/' MainActivity.cs
+          grep -q 'package="com.scn.BrickController2.test"' Properties/AndroidManifest.xml
+          grep -q 'Label = "BC2 Test"' MainActivity.cs
+
       - name: Install MAUI Android workload
         run: dotnet workload install maui-android
 
@@ -91,4 +100,4 @@ jobs:
         run: |
           gh release create "temp-apk-build-$GITHUB_RUN_ID" BrickController2.apk \
             --title "Temp APK build $GITHUB_RUN_ID" \
-            --notes "Temporary Android APK build for local testing. Safe to delete."
+            --notes "Temporary Android APK build for local testing. Installs as a separate app named BC2 Test. Safe to delete."
