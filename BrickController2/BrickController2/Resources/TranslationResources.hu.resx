@@ -531,4 +531,28 @@
   <data name="VibrationScale" xml:space="preserve">
     <value>Rezgés erőssége</value>
   </data>
+  <data name="Configuration" xml:space="preserve">
+    <value>Konfiguráció</value>
+  </data>
+  <data name="ConfigurationDescription" xml:space="preserve">
+    <value>Az összes alkotás, szekvencia és eszköz mentése fájlba. A betöltés hozzáadja a hiányzó elemeket, a meglévőket megtartja.</value>
+  </data>
+  <data name="SaveConfiguration" xml:space="preserve">
+    <value>Mentés fájlba</value>
+  </data>
+  <data name="LoadConfiguration" xml:space="preserve">
+    <value>Betöltés fájlból</value>
+  </data>
+  <data name="ConfigurationSaved" xml:space="preserve">
+    <value>A konfiguráció elmentve.</value>
+  </data>
+  <data name="ConfigurationLoaded" xml:space="preserve">
+    <value>Hozzáadott alkotások: {0}, szekvenciák: {1}, eszközök: {2}.</value>
+  </data>
+  <data name="FailedToSaveConfiguration" xml:space="preserve">
+    <value>A konfiguráció mentése nem sikerült.</value>
+  </data>
+  <data name="FailedToLoadConfiguration" xml:space="preserve">
+    <value>A konfiguráció betöltése nem sikerült. Válassz egy BrickController2 által mentett fájlt.</value>
+  </data>
 </root>

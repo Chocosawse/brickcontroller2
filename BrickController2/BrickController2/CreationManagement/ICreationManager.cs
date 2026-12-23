@@ -65,6 +65,7 @@ namespace BrickController2.CreationManagement
             string sequenceName);
 
         Task ImportSequenceAsync(string sequenceFilename);
+        Task<(int CreationCount, int SequenceCount)> AddMissingCreationsAndSequencesAsync(IEnumerable<Creation> creations, IEnumerable<Sequence> sequences);
         Task ExportSequenceAsync(Sequence sequence, string sequenceFilename);
         Task<bool> IsSequenceNameAvailableAsync(string sequenceName);
         Task<Sequence> AddSequenceAsync(string sequenceName);

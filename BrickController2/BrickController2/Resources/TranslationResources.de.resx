@@ -510,4 +510,28 @@
   <data name="VibrationScale" xml:space="preserve">
     <value>Vibrationsstärke</value>
   </data>
+  <data name="Configuration" xml:space="preserve">
+    <value>Konfiguration</value>
+  </data>
+  <data name="ConfigurationDescription" xml:space="preserve">
+    <value>Alle Kreationen, Sequenzen und Geräte in einer Datei speichern. Beim Laden wird Fehlendes hinzugefügt, Vorhandenes bleibt erhalten.</value>
+  </data>
+  <data name="SaveConfiguration" xml:space="preserve">
+    <value>In Datei speichern</value>
+  </data>
+  <data name="LoadConfiguration" xml:space="preserve">
+    <value>Aus Datei laden</value>
+  </data>
+  <data name="ConfigurationSaved" xml:space="preserve">
+    <value>Die Konfiguration wurde gespeichert.</value>
+  </data>
+  <data name="ConfigurationLoaded" xml:space="preserve">
+    <value>Hinzugefügte Kreationen: {0}, Sequenzen: {1}, Geräte: {2}.</value>
+  </data>
+  <data name="FailedToSaveConfiguration" xml:space="preserve">
+    <value>Fehler beim Speichern der Konfiguration.</value>
+  </data>
+  <data name="FailedToLoadConfiguration" xml:space="preserve">
+    <value>Fehler beim Laden der Konfiguration. Bitte eine von BrickController2 gespeicherte Datei wählen.</value>
+  </data>
 </root>

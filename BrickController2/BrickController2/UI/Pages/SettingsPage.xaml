@@ -37,6 +37,7 @@
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
                     </Grid.RowDefinitions>
                     
                     <!-- Theme -->
@@ -44,6 +45,15 @@
                     <Button Grid.Column="1" Grid.Row="0" Text="{Binding CurrentTheme}" Command="{Binding SelectThemeCommand}" Style="{StaticResource PickerButtonStyle}" HorizontalOptions="FillAndExpand"/>
 
                     <BoxView Grid.ColumnSpan="2" Grid.Row="1" Style="{StaticResource DividerBoxViewStyle}" Margin="5,10,5,10"/>
+
+                    <!-- Save and load configuration -->
+                    <VerticalStackLayout Grid.ColumnSpan="2" Grid.Row="2" Spacing="10">
+                        <Label Text="{extensions:Translate Configuration}" FontSize="Large"/>
+                        <Label Text="{extensions:Translate ConfigurationDescription}"/>
+                        <Button Text="{extensions:Translate SaveConfiguration}" Command="{Binding SaveConfigurationCommand}" Style="{StaticResource PickerButtonStyle}"/>
+                        <Button Text="{extensions:Translate LoadConfiguration}" Command="{Binding LoadConfigurationCommand}" Style="{StaticResource PickerButtonStyle}"/>
+                        <BoxView Style="{StaticResource DividerBoxViewStyle}" Margin="5,0,5,10"/>
+                    </VerticalStackLayout>
                 </Grid>
 
             </Grid>
