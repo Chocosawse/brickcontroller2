@@ -13,5 +13,8 @@ namespace BrickController2.DeviceManagement
 
         /// <summary>Absolute angle to turn to on connect, null to start from the current position</summary>
         public int? StepperStartAngle { get; set; }
+
+        /// <summary>Signed angle from the start where the stepper is allowed to turn, 0 when not limited</summary>
+        public int StepperRange { get; set; }
     }
 }

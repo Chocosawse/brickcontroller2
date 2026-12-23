@@ -61,6 +61,7 @@ namespace BrickController2.UI.ViewModels
                 Action.StepperAngle = ControllerAction.StepperAngle;
                 Action.IsStepperFeedbackEnabled = ControllerAction.IsStepperFeedbackEnabled;
                 Action.StepperStartAngle = ControllerAction.StepperStartAngle;
+                Action.StepperRange = ControllerAction.StepperRange;
                 Action.SequenceName = ControllerAction.SequenceName;
             }
             else
@@ -81,6 +82,7 @@ namespace BrickController2.UI.ViewModels
                 Action.StepperAngle = 90;
                 Action.IsStepperFeedbackEnabled = true;
                 Action.StepperStartAngle = null;
+                Action.StepperRange = 0;
                 Action.SequenceName = string.Empty;
             }
 
@@ -180,6 +182,7 @@ namespace BrickController2.UI.ViewModels
                             Action.StepperAngle,
                             Action.IsStepperFeedbackEnabled,
                             Action.StepperStartAngle,
+                            Action.StepperRange,
                             Action.SequenceName);
                     }
                     else
@@ -201,6 +204,7 @@ namespace BrickController2.UI.ViewModels
                             Action.StepperAngle,
                             Action.IsStepperFeedbackEnabled,
                             Action.StepperStartAngle,
+                            Action.StepperRange,
                             Action.SequenceName);
                     }
                 },

@@ -13,6 +13,7 @@ namespace BrickController2.DeviceManagement
         private const int MAX_SEND_ATTEMPTS = 10;
         private const int STEPPER_TURN_SPEED = 50;
         private const int STEPPER_ANGLE_TOLERANCE_DEGREES = 3;
+        private const int STEPPER_START_ANGLE_TOLERANCE_DEGREES = 5;
 
         private static readonly Guid SERVICE_UUID = new Guid("00001623-1212-efde-1623-785feabcd123");
         private static readonly Guid CHARACTERISTIC_UUID = new Guid("00001624-1212-efde-1623-785feabcd123");
@@ -39,6 +40,8 @@ namespace BrickController2.DeviceManagement
         private readonly int[] _stepperTargetAngles;
         private readonly bool[] _stepperFeedbackEnabled;
         private readonly int?[] _stepperStartAngles;
+        private readonly int[] _stepperRanges;
+        private readonly int[] _stepperOffsets;
 
         private readonly int[] _absolutePositions;
         private readonly int[] _relativePositions;
@@ -62,6 +65,8 @@ namespace BrickController2.DeviceManagement
             _stepperTargetAngles = new int[NumberOfChannels];
             _stepperFeedbackEnabled = new bool[NumberOfChannels];
             _stepperStartAngles = new int?[NumberOfChannels];
+            _stepperRanges = new int[NumberOfChannels];
+            _stepperOffsets = new int[NumberOfChannels];
 
             _absolutePositions = new int[NumberOfChannels];
             _relativePositions = new int[NumberOfChannels];
@@ -98,6 +103,8 @@ namespace BrickController2.DeviceManagement
                         _stepperTargetAngles[c] = 0;
                         _stepperFeedbackEnabled[c] = false;
                         _stepperStartAngles[c] = null;
+                        _stepperRanges[c] = 0;
+                        _stepperOffsets[c] = 0;
 
                         _absolutePositions[c] = 0;
                         _relativePositions[c] = 0;
@@ -124,7 +131,12 @@ namespace BrickController2.DeviceManagement
                         _stepperAngles[channelConfig.Channel] = channelConfig.StepperAngle;
                         _stepperFeedbackEnabled[channelConfig.Channel] = channelConfig.IsStepperFeedbackEnabled;
                         // A stepper can be controlled by more actions, it is enough to set the start angle for one of them
-                        _stepperStartAngles[channelConfig.Channel] ??= channelConfig.StepperStartAngle;
+                        // Without output processing the stepper is being set up, leave it free to be turned by hand
+                        if (startOutputProcessing && _stepperStartAngles[channelConfig.Channel] is null && channelConfig.StepperStartAngle.HasValue)
+                        {
+                            _stepperStartAngles[channelConfig.Channel] = channelConfig.StepperStartAngle;
+                            _stepperRanges[channelConfig.Channel] = channelConfig.StepperRange;
+                        }
                         break;
                 }
             }
@@ -174,7 +186,7 @@ namespace BrickController2.DeviceManagement
         }
 
         public override bool CanResyncStepperPosition(int channel) =>
-            _channelOutputTypes[channel] == ChannelOutputType.StepperMotor && _stepperFeedbackEnabled[channel];
+            _channelOutputTypes[channel] == ChannelOutputType.StepperMotor && _stepperFeedbackEnabled[channel] && !_stepperStartAngles[channel].HasValue;
 
         public override Task ResyncStepperPositionAsync(int channel, CancellationToken token)
         {
@@ -186,6 +198,31 @@ namespace BrickController2.DeviceManagement
             }
 
             return Task.CompletedTask;
+        }
+
+        public override bool CanSetStepperStartAngle(int channel) => true;
+
+        public override async Task<int?> ReadAngleAsync(int channel, CancellationToken token)
+        {
+            CheckChannel(channel);
+
+            if (!await SetupChannelForPortInformationAsync(channel, token))
+            {
+                return null;
+            }
+
+            await Task.Delay(300, token);
+            return _absolutePositions[channel];
+        }
+
+        public override async Task TurnStepperToStartAngleAsync(int channel, int startAngle, int range, CancellationToken token)
+        {
+            CheckChannel(channel);
+
+            await SetupChannelForPortInformationAsync(channel, token);
+            await Task.Delay(300, token);
+            await TurnStepperToStartAsync(channel, startAngle, range, token);
+            await StopAsync(channel, token);
         }
 
         protected override async Task<bool> ValidateServicesAsync(IEnumerable<IGattService>? services, CancellationToken token)
@@ -378,10 +415,7 @@ namespace BrickController2.DeviceManagement
 
                         if (_stepperStartAngles[channel] is int startAngle)
                         {
-                            await ResetServoAsync(channel, startAngle, token);
-
-                            // The above makes the start angle the zero of the motor, but the steps are in absolute angles
-                            await ResetAsync(channel, _absolutePositions[channel], token);
+                            _stepperOffsets[channel] = await TurnStepperToStartAsync(channel, startAngle, _stepperRanges[channel], token);
                         }
 
                         lock (_positionLock)
@@ -554,9 +588,65 @@ namespace BrickController2.DeviceManagement
 
         private Task<bool> SendStepperOutputValueAsync(int channel, CancellationToken token)
         {
-            return _stepperFeedbackEnabled[channel] ?
-                SendStepperOutputValueWithFeedbackAsync(channel, token) :
+            return _stepperStartAngles[channel].HasValue ? SendStepperOutputValueFromStartAsync(channel, token) :
+                _stepperFeedbackEnabled[channel] ? SendStepperOutputValueWithFeedbackAsync(channel, token) :
                 SendStepperOutputValueLegacyAsync(channel, token);
+        }
+
+        private async Task<bool> SendStepperOutputValueFromStartAsync(int channel, CancellationToken token)
+        {
+            try
+            {
+                int v;
+
+                lock (_outputLock)
+                {
+                    v = _outputValues[channel];
+                }
+
+                if (v != _lastOutputValues[channel] && Math.Abs(v) == 100)
+                {
+                    var offset = StepperRange.Limit(_stepperOffsets[channel] + v / 100 * _stepperAngles[channel], _stepperRanges[channel]);
+
+                    if (offset != _stepperOffsets[channel])
+                    {
+                        if (!await TurnToPositionAsync(channel, offset, STEPPER_TURN_SPEED, token))
+                        {
+                            return false;
+                        }
+
+                        _stepperOffsets[channel] = offset;
+                        await Task.Delay(SEND_DELAY, token);
+                    }
+                }
+
+                _lastOutputValues[channel] = v;
+                return true;
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        /// <summary>Turns to the start and makes it the zero position of the motor.</summary>
+        /// <returns>The reached offset from the start.</returns>
+        private async Task<int> TurnStepperToStartAsync(int channel, int startAngle, int range, CancellationToken token)
+        {
+            var result = await SetPositionAsync(channel, StepperRange.GetOffset(_absolutePositions[channel], startAngle, range), token);
+            result = result && await TurnToPositionAsync(channel, 0, 40, token);
+            await Task.Delay(300, token);
+            await WaitForSettledPositionAsync(channel, token);
+
+            var offset = StepperRange.GetOffset(_absolutePositions[channel], startAngle, range);
+            if (result && Math.Abs(offset) <= STEPPER_START_ANGLE_TOLERANCE_DEGREES)
+            {
+                return 0;
+            }
+
+            // Continue from the current position when the motor is blocked, not to stress the plastic
+            await StopAsync(channel, token);
+            return offset;
         }
 
         private async Task<bool> SendStepperOutputValueWithFeedbackAsync(int channel, CancellationToken token)
@@ -861,8 +951,11 @@ namespace BrickController2.DeviceManagement
 
         private Task<bool> TurnAsync(int channel, int angle, int speed, CancellationToken token)
         {
-            angle = NormalizeAngle(angle);
+            return TurnToPositionAsync(channel, NormalizeAngle(angle), speed, token);
+        }
 
+        private Task<bool> TurnToPositionAsync(int channel, int angle, int speed, CancellationToken token)
+        {
             var a0 = (byte)(angle & 0xff);
             var a1 = (byte)((angle >> 8) & 0xff);
             var a2 = (byte)((angle >> 16) & 0xff);
@@ -873,8 +966,11 @@ namespace BrickController2.DeviceManagement
 
         private Task<bool> ResetAsync(int channel, int angle, CancellationToken token)
         {
-            angle = NormalizeAngle(angle);
+            return SetPositionAsync(channel, NormalizeAngle(angle), token);
+        }
 
+        private Task<bool> SetPositionAsync(int channel, int angle, CancellationToken token)
+        {
             var a0 = (byte)(angle & 0xff);
             var a1 = (byte)((angle >> 8) & 0xff);
             var a2 = (byte)((angle >> 16) & 0xff);

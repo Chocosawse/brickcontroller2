@@ -591,4 +591,13 @@
   <data name="TurnToStartAngle" xml:space="preserve">
     <value>Turn to starting angle</value>
   </data>
+  <data name="UseCurrentPosition" xml:space="preserve">
+    <value>Use current position as start</value>
+  </data>
+  <data name="StepperRange" xml:space="preserve">
+    <value>Allowed range from start</value>
+  </data>
+  <data name="StepperRangeExplanation" xml:space="preserve">
+    <value>The motor never turns past this angle. Use a negative value if it has to turn the other way, 0 means no limit.</value>
+  </data>
 </root>

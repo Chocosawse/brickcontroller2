@@ -45,6 +45,7 @@ namespace BrickController2.CreationManagement
             int stepperAngle,
             bool isStepperFeedbackEnabled,
             int? stepperStartAngle,
+            int stepperRange,
             string sequenceName);
         Task DeleteControllerActionAsync(ControllerAction controllerAction);
         Task UpdateControllerActionAsync(
@@ -64,6 +65,7 @@ namespace BrickController2.CreationManagement
             int stepperAngle,
             bool isStepperFeedbackEnabled,
             int? stepperStartAngle,
+            int stepperRange,
             string sequenceName);
 
         Task ImportSequenceAsync(string sequenceFilename);
