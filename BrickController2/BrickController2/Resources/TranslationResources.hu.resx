@@ -579,4 +579,13 @@
   <data name="TurnToStartAngle" xml:space="preserve">
     <value>Fordulás a kezdőszögre</value>
   </data>
+  <data name="UseCurrentPosition" xml:space="preserve">
+    <value>Aktuális helyzet legyen a kezdőszög</value>
+  </data>
+  <data name="StepperRange" xml:space="preserve">
+    <value>Megengedett tartomány a kezdőszögtől</value>
+  </data>
+  <data name="StepperRangeExplanation" xml:space="preserve">
+    <value>A motor soha nem fordul túl ezen a szögen. Negatív érték a másik irányhoz, 0 esetén nincs korlát.</value>
+  </data>
 </root>

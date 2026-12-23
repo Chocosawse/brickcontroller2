@@ -558,4 +558,13 @@
   <data name="TurnToStartAngle" xml:space="preserve">
     <value>Zum Startwinkel drehen</value>
   </data>
+  <data name="UseCurrentPosition" xml:space="preserve">
+    <value>Aktuelle Position als Start verwenden</value>
+  </data>
+  <data name="StepperRange" xml:space="preserve">
+    <value>Erlaubter Bereich ab Start</value>
+  </data>
+  <data name="StepperRangeExplanation" xml:space="preserve">
+    <value>Der Motor dreht nie über diesen Winkel hinaus. Negativer Wert für die andere Richtung, 0 bedeutet keine Begrenzung.</value>
+  </data>
 </root>

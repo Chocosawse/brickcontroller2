@@ -143,6 +143,14 @@
                                     <Label Text="{Binding StepperStartAngle}" WidthRequest="40" HorizontalOptions="End" HorizontalTextAlignment="End"/>
                                     <Label Text="°"/>
                                 </StackLayout>
+                                <Button Text="{extensions:Translate UseCurrentPosition}" Command="{Binding ReadStepperStartAngleCommand}" Margin="0,10,0,0"/>
+                                <Label Text="{extensions:Translate StepperRange}" Margin="0,20,0,10"/>
+                                <StackLayout Orientation="Horizontal">
+                                    <controls:ExtendedSlider Value="{Binding StepperRange}" Minimum="-345" Maximum="345" Step="5" HorizontalOptions="FillAndExpand" MinimumTrackColor="LightGray"/>
+                                    <Label Text="{Binding StepperRange}" WidthRequest="40" HorizontalOptions="End" HorizontalTextAlignment="End"/>
+                                    <Label Text="°"/>
+                                </StackLayout>
+                                <Label Text="{extensions:Translate StepperRangeExplanation}" FontSize="Small"/>
                                 <Button Text="{extensions:Translate TurnToStartAngle}" Command="{Binding TurnToStepperStartAngleCommand}" Margin="0,20,0,0"/>
                             </StackLayout>
 

@@ -22,6 +22,7 @@ namespace BrickController2.CreationManagement
         private int _stepperAngle;
         private bool _isStepperFeedbackEnabled = true;
         private int? _stepperStartAngle;
+        private int _stepperRange;
         private string _sequenceName = string.Empty;
 
         [PrimaryKey, AutoIncrement]
@@ -125,6 +126,13 @@ namespace BrickController2.CreationManagement
         {
             get { return _stepperStartAngle; }
             set { _stepperStartAngle = value; RaisePropertyChanged(); }
+        }
+
+        /// <summary>Signed angle from the start where the stepper is allowed to turn, 0 when not limited</summary>
+        public int StepperRange
+        {
+            get { return _stepperRange; }
+            set { _stepperRange = value; RaisePropertyChanged(); }
         }
 
         public string SequenceName

@@ -111,6 +111,19 @@ namespace BrickController2.DeviceManagement
             return Task.CompletedTask;
         }
 
+        public virtual bool CanSetStepperStartAngle(int channel) => false;
+
+        /// <returns>The absolute angle of the motor, null when it is not available.</returns>
+        public virtual Task<int?> ReadAngleAsync(int channel, CancellationToken token)
+        {
+            return Task.FromResult<int?>(null);
+        }
+
+        public virtual Task TurnStepperToStartAngleAsync(int channel, int startAngle, int range, CancellationToken token)
+        {
+            return Task.CompletedTask;
+        }
+
         public virtual bool CanBePowerSource => false;
 
         public async Task RenameDeviceAsync(Device device, string newName)
