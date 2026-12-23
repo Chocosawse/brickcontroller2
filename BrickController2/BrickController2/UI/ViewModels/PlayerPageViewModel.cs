@@ -2,12 +2,16 @@
 using BrickController2.CreationManagement;
 using BrickController2.DeviceManagement;
 using BrickController2.PlatformServices.GameController;
+using BrickController2.PlatformServices.Haptics;
 using BrickController2.UI.Commands;
 using BrickController2.UI.Services.Dialog;
 using BrickController2.UI.Services.Navigation;
+using BrickController2.UI.Services.Preferences;
 using BrickController2.UI.Services.Translation;
+using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Numerics;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Input;
@@ -16,19 +20,32 @@ namespace BrickController2.UI.ViewModels
 {
     public class PlayerPageViewModel : PageViewModelBase
     {
+        private const string PreferencesSection = "com.scn.BrickController2.PlayerPage";
+        private const string RoadFeedbackEnabledKey = "RoadFeedbackEnabled";
+        private const string RoadFeedbackScaleKey = "RoadFeedbackScale";
+
+        // Slightly longer than the 50ms sample interval to get continuous vibration on rough surfaces
+        private static readonly TimeSpan VibrationDuration = TimeSpan.FromMilliseconds(80);
+
         private readonly IDeviceManager _deviceManager;
         private readonly IDialogService _dialogService;
         private readonly IGameControllerService _gameControllerService;
         private readonly IPlayLogic _playLogic;
+        private readonly IHapticService _hapticService;
+        private readonly IPreferencesService _preferencesService;
 
         private readonly IList<Device> _devices = new List<Device>();
         private readonly IList<Device> _buwizzDevices = new List<Device>();
         private readonly IList<Device> _buwizz2Devices = new List<Device>();
+        private readonly IDictionary<Device, RoadFeedbackProcessor> _roadFeedbackProcessors = new Dictionary<Device, RoadFeedbackProcessor>();
 
         private Task? _connectionTask;
         private CancellationTokenSource? _connectionTokenSource;
         private bool _isDisappearing = false;
         private CancellationTokenSource? _disappearingTokenSource;
+
+        private volatile bool _isRoadFeedbackEnabled;
+        private volatile int _roadFeedbackScale;
 
         public PlayerPageViewModel(
             INavigationService navigationService,
@@ -37,6 +54,8 @@ namespace BrickController2.UI.ViewModels
             IDialogService dialogService,
             IGameControllerService gameControllerService,
             IPlayLogic playLogic,
+            IHapticService hapticService,
+            IPreferencesService preferencesService,
             NavigationParameters parameters)
             : base(navigationService, translationService)
         {
@@ -44,6 +63,11 @@ namespace BrickController2.UI.ViewModels
             _dialogService = dialogService;
             _gameControllerService = gameControllerService;
             _playLogic = playLogic;
+            _hapticService = hapticService;
+            _preferencesService = preferencesService;
+
+            _isRoadFeedbackEnabled = _preferencesService.Get(RoadFeedbackEnabledKey, false, PreferencesSection);
+            _roadFeedbackScale = _preferencesService.Get(RoadFeedbackScaleKey, 100, PreferencesSection);
 
             Creation = parameters.Get<Creation>("creation");
             ActiveProfile = Creation.ControllerProfiles.First();
@@ -63,6 +87,41 @@ namespace BrickController2.UI.ViewModels
 
         public bool HasBuWizzDevice => _buwizzDevices.Count > 0;
         public bool HasBuWizz2Device => _buwizz2Devices.Count > 0;
+
+        public bool CanUseRoadFeedback => _hapticService.IsSupported && _roadFeedbackProcessors.Count > 0;
+
+        public bool IsRoadFeedbackEnabled
+        {
+            get => _isRoadFeedbackEnabled;
+            set
+            {
+                if (_isRoadFeedbackEnabled != value)
+                {
+                    _isRoadFeedbackEnabled = value;
+                    _preferencesService.Set(RoadFeedbackEnabledKey, value, PreferencesSection);
+                    RaisePropertyChanged();
+
+                    if (!value)
+                    {
+                        _hapticService.Cancel();
+                    }
+                }
+            }
+        }
+
+        public int RoadFeedbackScale
+        {
+            get => _roadFeedbackScale;
+            set
+            {
+                if (_roadFeedbackScale != value)
+                {
+                    _roadFeedbackScale = value;
+                    _preferencesService.Set(RoadFeedbackScaleKey, value, PreferencesSection);
+                    RaisePropertyChanged();
+                }
+            }
+        }
 
         public ICommand BuWizzOutputLevelChangedCommand { get; }
         public ICommand BuWizz2OutputLevelChangedCommand { get; }
@@ -90,6 +149,11 @@ namespace BrickController2.UI.ViewModels
 
             _gameControllerService.GameControllerEvent += GameControllerEventHandler!;
 
+            foreach (var device in _roadFeedbackProcessors.Keys)
+            {
+                device.AccelerationReceived += OnAccelerationReceived;
+            }
+
             _connectionTokenSource = new CancellationTokenSource();
             _connectionTask = ConnectDevicesAsync();
         }
@@ -99,6 +163,13 @@ namespace BrickController2.UI.ViewModels
             _isDisappearing = true;
 
             _gameControllerService.GameControllerEvent -= GameControllerEventHandler!;
+
+            foreach (var device in _roadFeedbackProcessors.Keys)
+            {
+                device.AccelerationReceived -= OnAccelerationReceived;
+            }
+
+            _hapticService.Cancel();
 
             _playLogic.StopPlay();
 
@@ -129,6 +200,11 @@ namespace BrickController2.UI.ViewModels
                     if (device.DeviceType == DeviceType.BuWizz2)
                     {
                         _buwizz2Devices.Add(device);
+                    }
+
+                    if (device.HasAccelerometer)
+                    {
+                        _roadFeedbackProcessors[device] = new RoadFeedbackProcessor();
                     }
                 }
             }
@@ -274,6 +350,16 @@ namespace BrickController2.UI.ViewModels
             foreach (var device in devices)
             {
                 device.SetOutputLevel(level);
+            }
+        }
+
+        private void OnAccelerationReceived(Device device, Vector3 acceleration)
+        {
+            var intensity = _roadFeedbackProcessors[device].Process(acceleration) * _roadFeedbackScale / 100F;
+
+            if (_isRoadFeedbackEnabled && intensity > 0)
+            {
+                _hapticService.Vibrate(Math.Min(intensity, 1F), VibrationDuration);
             }
         }
 

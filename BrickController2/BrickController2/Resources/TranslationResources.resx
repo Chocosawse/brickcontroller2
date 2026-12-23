@@ -537,4 +537,10 @@
   <data name="Yes" xml:space="preserve">
     <value>Yes</value>
   </data>
+  <data name="RoadFeedback" xml:space="preserve">
+    <value>Road vibration feedback</value>
+  </data>
+  <data name="VibrationScale" xml:space="preserve">
+    <value>Vibration strength</value>
+  </data>
 </root>

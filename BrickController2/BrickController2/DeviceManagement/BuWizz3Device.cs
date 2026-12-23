@@ -4,6 +4,7 @@ using BrickController2.PlatformServices.BluetoothLE;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Numerics;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -13,6 +14,7 @@ namespace BrickController2.DeviceManagement
     {
         private const int MAX_SEND_ATTEMPTS = 10;
         private const int NUMBER_OF_PU_PORTS = 4;
+        private const float ACCELEROMETER_G_PER_LSB = 0.000488f;
 
         private static readonly Guid SERVICE_UUID = new Guid("500592d1-74fb-4481-88b3-9919b1676e93");
         private static readonly Guid CHARACTERISTIC_UUID = new Guid("50052901-74fb-4481-88b3-9919b1676e93");
@@ -63,6 +65,8 @@ namespace BrickController2.DeviceManagement
         protected override bool AutoConnectOnFirstConnect => false;
 
         public override string BatteryVoltageSign => "V";
+
+        public override bool HasAccelerometer => true;
 
         public override bool CanChangeOutputType(int channel) => channel < NUMBER_OF_PU_PORTS;
 
@@ -180,6 +184,9 @@ namespace BrickController2.DeviceManagement
                 BatteryVoltage = $"{batteryVoltage:F2}";
             }
 
+            // Byte 10 - 15: Accelerometer X, Y, Z (signed 16 - bit each, 0.488 mg/LSB)
+            var acceleration = new Vector3(data.GetInt16(10), data.GetInt16(12), data.GetInt16(14)) * ACCELEROMETER_G_PER_LSB;
+
             // Byte 22 - 53: PoweredUp motor data structure(4x)
             //  - Motor type(unsigned 8 - bit)
             //  - Velocity(signed 8 - bit)
@@ -198,6 +205,8 @@ namespace BrickController2.DeviceManagement
             }
 
             _characteristicNotificationResetEvent.Set();
+
+            RaiseAccelerationReceived(acceleration);
         }
 
         protected override async Task<bool> AfterConnectSetupAsync(bool requestDeviceInformation, CancellationToken token)

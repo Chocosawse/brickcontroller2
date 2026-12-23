@@ -52,6 +52,29 @@
                                 <controls:SegmentedControl ItemsCsv="Low,Normal,High,Ludicrous" SelectionChangedCommand="{Binding BuWizz2OutputLevelChangedCommand}" SelectedIndex="{Binding BuWizzOutputLevel}" HorizontalOptions="Fill" VerticalOptions="Start"/>
                                 <BoxView Style="{StaticResource DividerBoxViewStyle}" Margin="0,4,0,4"/>
                             </StackLayout>
+
+                            <!-- Road haptic feedback -->
+                            <StackLayout Orientation="Vertical" IsVisible="{Binding CanUseRoadFeedback}" Padding="20">
+                                <Grid ColumnSpacing="6">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <Label Grid.Column="0" Text="{extensions:Translate RoadFeedback}" VerticalOptions="Center"/>
+                                    <controls:CheckBox Grid.Column="1" Checked="{Binding IsRoadFeedbackEnabled}" HorizontalOptions="End"/>
+                                </Grid>
+                                <Grid ColumnSpacing="6" Margin="0,10" IsVisible="{Binding IsRoadFeedbackEnabled}">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="2*"/>
+                                        <ColumnDefinition Width="3*"/>
+                                        <ColumnDefinition Width="50"/>
+                                    </Grid.ColumnDefinitions>
+                                    <Label Grid.Column="0" Text="{extensions:Translate VibrationScale}" VerticalOptions="Center"/>
+                                    <controls:ExtendedSlider Grid.Column="1" Value="{Binding RoadFeedbackScale}" Minimum="0" Maximum="200" Step="10" MinimumTrackColor="LightGray"/>
+                                    <Label Grid.Column="2" Text="{Binding RoadFeedbackScale, StringFormat='{0}%'}" HorizontalTextAlignment="End" VerticalOptions="Center"/>
+                                </Grid>
+                                <BoxView Style="{StaticResource DividerBoxViewStyle}" Margin="0,4,0,4"/>
+                            </StackLayout>
                         </StackLayout>
 
                         <!-- Servo calibration controls -->

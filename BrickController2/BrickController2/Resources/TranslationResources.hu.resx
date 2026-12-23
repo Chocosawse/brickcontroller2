@@ -525,4 +525,10 @@
   <data name="NoSequencesToImport" xml:space="preserve">
     <value>Nincsenek beimportálható szekvenciák.</value>
   </data>
+  <data name="RoadFeedback" xml:space="preserve">
+    <value>Útfelület rezgés</value>
+  </data>
+  <data name="VibrationScale" xml:space="preserve">
+    <value>Rezgés erőssége</value>
+  </data>
 </root>
