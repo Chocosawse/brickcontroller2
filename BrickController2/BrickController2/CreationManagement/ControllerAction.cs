@@ -21,6 +21,7 @@ namespace BrickController2.CreationManagement
         private int _servoBaseAngle;
         private int _stepperAngle;
         private bool _isStepperFeedbackEnabled = true;
+        private int? _stepperStartAngle;
         private string _sequenceName = string.Empty;
 
         [PrimaryKey, AutoIncrement]
@@ -117,6 +118,13 @@ namespace BrickController2.CreationManagement
         {
             get { return _isStepperFeedbackEnabled; }
             set { _isStepperFeedbackEnabled = value; RaisePropertyChanged(); }
+        }
+
+        /// <summary>Absolute angle to turn to on connect, null to start from the current position</summary>
+        public int? StepperStartAngle
+        {
+            get { return _stepperStartAngle; }
+            set { _stepperStartAngle = value; RaisePropertyChanged(); }
         }
 
         public string SequenceName

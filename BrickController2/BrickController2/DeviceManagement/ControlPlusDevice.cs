@@ -38,6 +38,7 @@ namespace BrickController2.DeviceManagement
         private readonly int[] _stepperAngles;
         private readonly int[] _stepperTargetAngles;
         private readonly bool[] _stepperFeedbackEnabled;
+        private readonly int?[] _stepperStartAngles;
 
         private readonly int[] _absolutePositions;
         private readonly int[] _relativePositions;
@@ -60,6 +61,7 @@ namespace BrickController2.DeviceManagement
             _stepperAngles = new int[NumberOfChannels];
             _stepperTargetAngles = new int[NumberOfChannels];
             _stepperFeedbackEnabled = new bool[NumberOfChannels];
+            _stepperStartAngles = new int?[NumberOfChannels];
 
             _absolutePositions = new int[NumberOfChannels];
             _relativePositions = new int[NumberOfChannels];
@@ -95,6 +97,7 @@ namespace BrickController2.DeviceManagement
                         _stepperAngles[c] = 0;
                         _stepperTargetAngles[c] = 0;
                         _stepperFeedbackEnabled[c] = false;
+                        _stepperStartAngles[c] = null;
 
                         _absolutePositions[c] = 0;
                         _relativePositions[c] = 0;
@@ -120,6 +123,8 @@ namespace BrickController2.DeviceManagement
                     case ChannelOutputType.StepperMotor:
                         _stepperAngles[channelConfig.Channel] = channelConfig.StepperAngle;
                         _stepperFeedbackEnabled[channelConfig.Channel] = channelConfig.IsStepperFeedbackEnabled;
+                        // A stepper can be controlled by more actions, it is enough to set the start angle for one of them
+                        _stepperStartAngles[channelConfig.Channel] ??= channelConfig.StepperStartAngle;
                         break;
                 }
             }
@@ -366,10 +371,18 @@ namespace BrickController2.DeviceManagement
                         await Task.Delay(300, token);
                         await ResetServoAsync(channel, _servoBaseAngles[channel], token);
                     }
-                    else if (_channelOutputTypes[channel] == ChannelOutputType.StepperMotor && _stepperFeedbackEnabled[channel])
+                    else if (_channelOutputTypes[channel] == ChannelOutputType.StepperMotor && (_stepperFeedbackEnabled[channel] || _stepperStartAngles[channel].HasValue))
                     {
                         await SetupChannelForPortInformationAsync(channel, token);
                         await Task.Delay(300, token);
+
+                        if (_stepperStartAngles[channel] is int startAngle)
+                        {
+                            await ResetServoAsync(channel, startAngle, token);
+
+                            // The above makes the start angle the zero of the motor, but the steps are in absolute angles
+                            await ResetAsync(channel, _absolutePositions[channel], token);
+                        }
 
                         lock (_positionLock)
                         {

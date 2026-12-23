@@ -243,6 +243,7 @@ namespace BrickController2.CreationManagement
             int servoBaseAngle,
             int stepperAngle,
             bool isStepperFeedbackEnabled,
+            int? stepperStartAngle,
             string sequenceName)
         {
             using (await _asyncLock.LockAsync())
@@ -262,6 +263,7 @@ namespace BrickController2.CreationManagement
                     controllerAction.ServoBaseAngle = servoBaseAngle;
                     controllerAction.StepperAngle = stepperAngle;
                     controllerAction.IsStepperFeedbackEnabled = isStepperFeedbackEnabled;
+                    controllerAction.StepperStartAngle = stepperStartAngle;
                     controllerAction.SequenceName = sequenceName;
                     await _creationRepository.UpdateControllerActionAsync(controllerAction);
                 }
@@ -283,6 +285,7 @@ namespace BrickController2.CreationManagement
                         ServoBaseAngle = servoBaseAngle,
                         StepperAngle = stepperAngle,
                         IsStepperFeedbackEnabled = isStepperFeedbackEnabled,
+                        StepperStartAngle = stepperStartAngle,
                         SequenceName = sequenceName
                     };
                     await _creationRepository.InsertControllerActionAsync(controllerEvent, controllerAction);
@@ -318,6 +321,7 @@ namespace BrickController2.CreationManagement
             int servoBaseAngle,
             int stepperAngle,
             bool isStepperFeedbackEnabled,
+            int? stepperStartAngle,
             string sequenceName)
         {
             using (await _asyncLock.LockAsync())
@@ -344,6 +348,7 @@ namespace BrickController2.CreationManagement
                 controllerAction.ServoBaseAngle = servoBaseAngle;
                 controllerAction.StepperAngle = stepperAngle;
                 controllerAction.IsStepperFeedbackEnabled = isStepperFeedbackEnabled;
+                controllerAction.StepperStartAngle = stepperStartAngle;
                 controllerAction.SequenceName = sequenceName;
                 await _creationRepository.UpdateControllerActionAsync(controllerAction);
             }
@@ -532,6 +537,7 @@ namespace BrickController2.CreationManagement
                                         controllerAction.ServoBaseAngle,
                                         controllerAction.StepperAngle,
                                         controllerAction.IsStepperFeedbackEnabled,
+                                        controllerAction.StepperStartAngle,
                                         sequenceName);
                                 }
                             }
