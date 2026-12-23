@@ -14,13 +14,13 @@ namespace BrickController2.Droid.PlatformServices.FileSave
 
         private TaskCompletionSource<Uri?>? _pendingRequest;
 
-        public async Task<bool> SaveJsonAsync(string suggestedFilename, byte[] content)
+        public async Task<bool> SaveAsync(string suggestedFilename, string mimeType, byte[] content)
         {
             var activity = Platform.CurrentActivity ?? throw new InvalidOperationException("No current activity.");
 
             var intent = new Intent(Intent.ActionCreateDocument);
             intent.AddCategory(Intent.CategoryOpenable);
-            intent.SetType("application/json");
+            intent.SetType(mimeType);
             intent.PutExtra(Intent.ExtraTitle, suggestedFilename);
 
             _pendingRequest?.TrySetResult(null);

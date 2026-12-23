@@ -567,4 +567,19 @@
   <data name="FailedToLoadConfiguration" xml:space="preserve">
     <value>Failed to load the configuration. Please choose a file saved by BrickController2.</value>
   </data>
+  <data name="VibrationThreshold" xml:space="preserve">
+    <value>Vibration threshold</value>
+  </data>
+  <data name="RoadLevel" xml:space="preserve">
+    <value>Current level</value>
+  </data>
+  <data name="RecordSensorData" xml:space="preserve">
+    <value>Record sensor data</value>
+  </data>
+  <data name="StopRecording" xml:space="preserve">
+    <value>Stop and save recording</value>
+  </data>
+  <data name="SaveRecording" xml:space="preserve">
+    <value>Save recording</value>
+  </data>
 </root>

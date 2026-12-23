@@ -10,7 +10,7 @@ namespace BrickController2.iOS.PlatformServices.FileSave
 {
     public class FileSaveService : IFileSaveService
     {
-        public async Task<bool> SaveJsonAsync(string suggestedFilename, byte[] content)
+        public async Task<bool> SaveAsync(string suggestedFilename, string mimeType, byte[] content)
         {
             var viewController = Platform.GetCurrentUIViewController() ?? throw new InvalidOperationException("No current view controller.");
 

@@ -1,36 +1,85 @@
-﻿using System;
+﻿using BrickController2.DeviceManagement;
+using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Numerics;
 
 namespace BrickController2.BusinessLogic
 {
+    /// <param name="Level">Roughness in g</param>
+    /// <param name="Impact">Strength of the impact in the range of [0..1], 0 when there was none</param>
+    /// <param name="Texture">Strength of the road texture in the range of [0..1]</param>
+    public readonly record struct RoadFeedback(float Level, float Impact, float Texture);
+
     /// <summary>
-    /// Converts accelerometer samples to vibration intensity by removing gravity and slow manoeuvres from the signal.
+    /// Separates impacts from road texture. Works on the change between samples, which contains neither gravity nor slow manoeuvres.
     /// </summary>
     public class RoadFeedbackProcessor
     {
         // Tuned for the 20Hz sample rate of BuWizz 3
-        private const float BaselineSmoothing = 0.2f;
-        private const float JoltThreshold = 0.08f;
-        private const float JoltFullScale = 1.0f;
+        private const float LevelSmoothing = 0.15f;
+        private const int RecentJoltCount = 7;
+        private const long MaxSampleGapMs = 500;
 
-        private Vector3? _baseline;
+        // A bump is at least two changes, up and down, and has to be felt as one
+        private const long ImpactHoldOffMs = 160;
+        private const float ImpactMargin = 0.25f;
+        private const float ImpactToLevelRatio = 2.5f;
+        private const float ImpactFullScale = 2.0f;
+        private const float ImpactMinStrength = 0.35f;
 
-        /// <returns>Intensity in the range of [0..1], 0 when the road is smooth.</returns>
-        public float Process(Vector3 acceleration)
+        private const float TextureFullScale = 0.6f;
+        private const float TextureHysteresis = 0.8f;
+
+        private readonly Queue<float> _recentJolts = new Queue<float>();
+
+        private MotionSample? _lastSample;
+        private float _meanSquare;
+        private long _lastImpactMs = long.MinValue / 2;
+        private bool _isTextureActive;
+
+        public RoadFeedback Process(MotionSample sample, float threshold)
         {
-            if (_baseline is not Vector3 baseline)
+            var lastSample = _lastSample;
+            _lastSample = sample;
+
+            if (lastSample is null || sample.TimestampMs - lastSample.TimestampMs > MaxSampleGapMs)
             {
-                _baseline = acceleration;
-                return 0;
+                _meanSquare = 0;
+                _recentJolts.Clear();
+                _isTextureActive = false;
+                return default;
             }
 
-            var jolt = Vector3.Distance(acceleration, baseline);
-            _baseline = Vector3.Lerp(baseline, acceleration, BaselineSmoothing);
+            var jolt = Vector3.Distance(sample.Acceleration, lastSample.Acceleration);
+            var impactLimit = Math.Max(threshold + ImpactMargin, ImpactToLevelRatio * MathF.Sqrt(_meanSquare));
 
-            var normalized = Math.Clamp((jolt - JoltThreshold) / (JoltFullScale - JoltThreshold), 0f, 1f);
+            var isImpact = jolt > impactLimit && sample.TimestampMs - _lastImpactMs >= ImpactHoldOffMs;
 
-            // Square root keeps the small bumps perceptible
-            return MathF.Sqrt(normalized);
+            if (_recentJolts.Count == RecentJoltCount)
+            {
+                _recentJolts.Dequeue();
+            }
+            _recentJolts.Enqueue(jolt);
+
+            // The median ignores a single impact, which must not be felt as rough road afterwards, but follows sustained roughness
+            var median = _recentJolts.OrderBy(j => j).ElementAt(_recentJolts.Count / 2);
+            var limitedJolt = Math.Min(jolt, ImpactToLevelRatio * median);
+            _meanSquare += LevelSmoothing * (limitedJolt * limitedJolt - _meanSquare);
+
+            var level = MathF.Sqrt(_meanSquare);
+            _isTextureActive = level > threshold * (_isTextureActive ? TextureHysteresis : 1f);
+
+            var impact = 0f;
+            if (isImpact)
+            {
+                _lastImpactMs = sample.TimestampMs;
+                impact = Math.Clamp(ImpactMinStrength + (1 - ImpactMinStrength) * jolt / ImpactFullScale, 0f, 1f);
+            }
+
+            var texture = _isTextureActive ? MathF.Sqrt(Math.Clamp(level / TextureFullScale, 0f, 1f)) : 0f;
+
+            return new RoadFeedback(level, impact, texture);
         }
     }
 }

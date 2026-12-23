@@ -90,7 +90,7 @@ namespace BrickController2.UI.ViewModels
                 var configuration = await _configurationBackupService.SaveAsync();
                 var filename = $"BrickController2-{DateTime.Now:yyyy-MM-dd-HHmm}.json";
 
-                if (await WithFilePickerAsync(() => _fileSaveService.SaveJsonAsync(filename, configuration)))
+                if (await WithFilePickerAsync(() => _fileSaveService.SaveAsync(filename, "application/json", configuration)))
                 {
                     await ShowMessageAsync("Information", Translate("ConfigurationSaved"));
                 }

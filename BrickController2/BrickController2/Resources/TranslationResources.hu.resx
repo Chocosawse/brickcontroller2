@@ -555,4 +555,19 @@
   <data name="FailedToLoadConfiguration" xml:space="preserve">
     <value>A konfiguráció betöltése nem sikerült. Válassz egy BrickController2 által mentett fájlt.</value>
   </data>
+  <data name="VibrationThreshold" xml:space="preserve">
+    <value>Rezgés küszöbértéke</value>
+  </data>
+  <data name="RoadLevel" xml:space="preserve">
+    <value>Aktuális szint</value>
+  </data>
+  <data name="RecordSensorData" xml:space="preserve">
+    <value>Szenzoradatok rögzítése</value>
+  </data>
+  <data name="StopRecording" xml:space="preserve">
+    <value>Rögzítés leállítása és mentése</value>
+  </data>
+  <data name="SaveRecording" xml:space="preserve">
+    <value>Felvétel mentése</value>
+  </data>
 </root>

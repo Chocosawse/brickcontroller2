@@ -1,4 +1,6 @@
 ﻿using System;
+using System.Collections.Generic;
+using System.Runtime.Versioning;
 using Android.Content;
 using Android.Media;
 using Android.OS;
@@ -11,10 +13,12 @@ namespace BrickController2.Droid.PlatformServices.Haptics
         // Vibration motors do not start to move below this amplitude
         private const int MinAmplitude = 30;
         private const int MaxAmplitude = 255;
-        private const int MinDurationMs = 10;
+        private const int MinDurationMs = 5;
+        private const int ImpactDurationMs = 25;
 
         private readonly Vibrator? _vibrator;
         private readonly AudioAttributes? _audioAttributes;
+        private readonly bool _isClickSupported;
 
         public HapticService(Context context)
         {
@@ -27,6 +31,8 @@ namespace BrickController2.Droid.PlatformServices.Haptics
             if (vibrator is not null && vibrator.HasVibrator)
             {
                 _vibrator = vibrator;
+                _isClickSupported = OperatingSystem.IsAndroidVersionAtLeast(30) &&
+                    vibrator.AreAllPrimitivesSupported((int)VibrationEffectCompositionPrimitive.Click);
 
                 // Without the game usage the system treats it as touch feedback, which users often turn off
                 _audioAttributes = new AudioAttributes.Builder()
@@ -38,34 +44,61 @@ namespace BrickController2.Droid.PlatformServices.Haptics
 
         public bool IsSupported => _vibrator is not null;
 
-        public void Vibrate(float intensity, TimeSpan duration)
+        public void PlayImpact(float strength)
         {
             if (_vibrator is null)
             {
                 return;
             }
 
-            var durationMs = (long)duration.TotalMilliseconds;
+            if (_isClickSupported && OperatingSystem.IsAndroidVersionAtLeast(30))
+            {
+                var click = VibrationEffect.StartComposition()
+                    .AddPrimitive((int)VibrationEffectCompositionPrimitive.Click, strength)!
+                    .Compose();
+                Vibrate(click);
+                return;
+            }
 
-#pragma warning disable CA1422 // The AudioAttributes overloads are the ones available on every supported API level
+            PlayTexture(new[] { new HapticTick(ImpactDurationMs, 0, strength) });
+        }
+
+        public void PlayTexture(IReadOnlyList<HapticTick> ticks)
+        {
+            if (_vibrator is null)
+            {
+                return;
+            }
+
+            // Pattern of pause and vibration lengths, starting with a pause
+            var timings = new long[ticks.Count * 2];
+            var amplitudes = new int[ticks.Count * 2];
+            var hasAmplitudeControl = OperatingSystem.IsAndroidVersionAtLeast(26) && _vibrator.HasAmplitudeControl;
+            var pause = 0;
+
+            for (var i = 0; i < ticks.Count; i++)
+            {
+                var tick = ticks[i];
+                var duration = hasAmplitudeControl ? tick.DurationMs : Math.Max(MinDurationMs, (int)(tick.DurationMs * tick.Strength));
+
+                timings[2 * i] = pause;
+                timings[2 * i + 1] = duration;
+                amplitudes[2 * i + 1] = MinAmplitude + (int)(tick.Strength * (MaxAmplitude - MinAmplitude));
+                pause = tick.PauseMs + tick.DurationMs - duration;
+            }
+
             if (OperatingSystem.IsAndroidVersionAtLeast(26))
             {
-                var hasAmplitudeControl = _vibrator.HasAmplitudeControl;
-                var amplitude = hasAmplitudeControl ?
-                    MinAmplitude + (int)(intensity * (MaxAmplitude - MinAmplitude)) :
-                    VibrationEffect.DefaultAmplitude;
-
-                var effect = VibrationEffect.CreateOneShot(
-                    hasAmplitudeControl ? durationMs : ScaleDuration(durationMs, intensity),
-                    amplitude);
-
-                _vibrator.Vibrate(effect, _audioAttributes);
+                Vibrate(hasAmplitudeControl ?
+                    VibrationEffect.CreateWaveform(timings, amplitudes, -1) :
+                    VibrationEffect.CreateWaveform(timings, -1));
             }
             else
             {
-                _vibrator.Vibrate(ScaleDuration(durationMs, intensity), _audioAttributes);
-            }
+#pragma warning disable CA1422 // Replaced by VibrationEffect in API 26
+                _vibrator.Vibrate(timings, -1, _audioAttributes);
 #pragma warning restore CA1422
+            }
         }
 
         public void Cancel()
@@ -73,9 +106,12 @@ namespace BrickController2.Droid.PlatformServices.Haptics
             _vibrator?.Cancel();
         }
 
-        private static long ScaleDuration(long durationMs, float intensity)
+        [SupportedOSPlatform("android26.0")]
+        private void Vibrate(VibrationEffect? effect)
         {
-            return Math.Max(MinDurationMs, (long)(durationMs * intensity));
+#pragma warning disable CA1422 // The AudioAttributes overload is the one available on every supported API level
+            _vibrator!.Vibrate(effect, _audioAttributes);
+#pragma warning restore CA1422
         }
     }
 }

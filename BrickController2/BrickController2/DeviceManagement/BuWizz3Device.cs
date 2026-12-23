@@ -192,11 +192,13 @@ namespace BrickController2.DeviceManagement
             //  - Velocity(signed 8 - bit)
             //  - Absolute position(unsigned 16 - bit)
             //  - Position(unsigned 32 - bit)
+            var motorVelocities = new sbyte[NUMBER_OF_PU_PORTS];
             lock (_positionLock)
             {
                 int baseOffset = 22;
                 for (int channel = 0; channel < NUMBER_OF_PU_PORTS; channel++)
                 {
+                    motorVelocities[channel] = (sbyte)data[baseOffset + 1];
                     _absolutePositions[channel] = data.GetInt16(baseOffset + 2);
                     _relativePositions[channel] = data.GetInt32(baseOffset + 4);
 
@@ -206,7 +208,34 @@ namespace BrickController2.DeviceManagement
 
             _characteristicNotificationResetEvent.Set();
 
-            RaiseAccelerationReceived(acceleration);
+            sbyte[] outputs;
+            lock (_outputLock)
+            {
+                outputs = (sbyte[])_outputValues.Clone();
+            }
+
+            RaiseMotionSampleReceived(new MotionSample(
+                Environment.TickCount64,
+                acceleration,
+                EstimateSpeed(motorVelocities, outputs),
+                motorVelocities,
+                outputs));
+        }
+
+        private float EstimateSpeed(sbyte[] motorVelocities, sbyte[] outputs)
+        {
+            bool IsDriveChannel(int channel) => channel >= NUMBER_OF_PU_PORTS || _channelOutputTypes[channel] == ChannelOutputType.NormalMotor;
+
+            // (int) is needed as Math.Abs throws for sbyte.MinValue
+            var velocity = motorVelocities.Where((_, channel) => IsDriveChannel(channel)).Select(v => Math.Abs((int)v)).DefaultIfEmpty().Max();
+            if (velocity > 0)
+            {
+                return Math.Min(velocity / 100F, 1F);
+            }
+
+            // No drive motor with a speed sensor, use the throttle instead
+            var throttle = outputs.Where((_, channel) => IsDriveChannel(channel)).Max(v => Math.Abs((int)v));
+            return Math.Min(throttle / 127F, 1F);
         }
 
         protected override async Task<bool> AfterConnectSetupAsync(bool requestDeviceInformation, CancellationToken token)

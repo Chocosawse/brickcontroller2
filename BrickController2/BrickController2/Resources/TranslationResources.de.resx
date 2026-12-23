@@ -534,4 +534,19 @@
   <data name="FailedToLoadConfiguration" xml:space="preserve">
     <value>Fehler beim Laden der Konfiguration. Bitte eine von BrickController2 gespeicherte Datei wählen.</value>
   </data>
+  <data name="VibrationThreshold" xml:space="preserve">
+    <value>Vibrationsschwelle</value>
+  </data>
+  <data name="RoadLevel" xml:space="preserve">
+    <value>Aktueller Pegel</value>
+  </data>
+  <data name="RecordSensorData" xml:space="preserve">
+    <value>Sensordaten aufzeichnen</value>
+  </data>
+  <data name="StopRecording" xml:space="preserve">
+    <value>Aufzeichnung beenden und speichern</value>
+  </data>
+  <data name="SaveRecording" xml:space="preserve">
+    <value>Aufzeichnung speichern</value>
+  </data>
 </root>

@@ -1,6 +1,7 @@
 ﻿using BrickController2.BusinessLogic;
 using BrickController2.CreationManagement;
 using BrickController2.DeviceManagement;
+using BrickController2.PlatformServices.FileSave;
 using BrickController2.PlatformServices.GameController;
 using BrickController2.PlatformServices.Haptics;
 using BrickController2.UI.Commands;
@@ -11,7 +12,6 @@ using BrickController2.UI.Services.Translation;
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Numerics;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Input;
@@ -24,8 +24,11 @@ namespace BrickController2.UI.ViewModels
         private const string RoadFeedbackEnabledKey = "RoadFeedbackEnabled";
         private const string RoadFeedbackScaleKey = "RoadFeedbackScale";
 
-        // Slightly longer than the 50ms sample interval to get continuous vibration on rough surfaces
-        private static readonly TimeSpan VibrationDuration = TimeSpan.FromMilliseconds(80);
+        private const string RoadFeedbackThresholdKey = "RoadFeedbackThreshold";
+
+        // The threshold slider and the level bar share the same scale
+        private const float RoadFeedbackMaxLevel = 0.5F;
+        private const long RoadFeedbackLevelUpdateMs = 100;
 
         private readonly IDeviceManager _deviceManager;
         private readonly IDialogService _dialogService;
@@ -33,11 +36,14 @@ namespace BrickController2.UI.ViewModels
         private readonly IPlayLogic _playLogic;
         private readonly IHapticService _hapticService;
         private readonly IPreferencesService _preferencesService;
+        private readonly IFileSaveService _fileSaveService;
+        private readonly RoadFeedbackProcessor _roadFeedbackProcessor = new RoadFeedbackProcessor();
+        private readonly RoadFeedbackPlayer _roadFeedbackPlayer;
+        private readonly MotionRecorder _motionRecorder = new MotionRecorder();
 
         private readonly IList<Device> _devices = new List<Device>();
         private readonly IList<Device> _buwizzDevices = new List<Device>();
         private readonly IList<Device> _buwizz2Devices = new List<Device>();
-        private readonly IDictionary<Device, RoadFeedbackProcessor> _roadFeedbackProcessors = new Dictionary<Device, RoadFeedbackProcessor>();
 
         private Task? _connectionTask;
         private CancellationTokenSource? _connectionTokenSource;
@@ -46,6 +52,9 @@ namespace BrickController2.UI.ViewModels
 
         private volatile bool _isRoadFeedbackEnabled;
         private volatile int _roadFeedbackScale;
+        private volatile int _roadFeedbackThreshold;
+        private long _roadFeedbackLevelTimestamp;
+        private Device? _roadFeedbackDevice;
 
         public PlayerPageViewModel(
             INavigationService navigationService,
@@ -56,6 +65,7 @@ namespace BrickController2.UI.ViewModels
             IPlayLogic playLogic,
             IHapticService hapticService,
             IPreferencesService preferencesService,
+            IFileSaveService fileSaveService,
             NavigationParameters parameters)
             : base(navigationService, translationService)
         {
@@ -65,9 +75,12 @@ namespace BrickController2.UI.ViewModels
             _playLogic = playLogic;
             _hapticService = hapticService;
             _preferencesService = preferencesService;
+            _fileSaveService = fileSaveService;
+            _roadFeedbackPlayer = new RoadFeedbackPlayer(hapticService);
 
             _isRoadFeedbackEnabled = _preferencesService.Get(RoadFeedbackEnabledKey, false, PreferencesSection);
             _roadFeedbackScale = _preferencesService.Get(RoadFeedbackScaleKey, 100, PreferencesSection);
+            _roadFeedbackThreshold = _preferencesService.Get(RoadFeedbackThresholdKey, 10, PreferencesSection);
 
             Creation = parameters.Get<Creation>("creation");
             ActiveProfile = Creation.ControllerProfiles.First();
@@ -76,6 +89,8 @@ namespace BrickController2.UI.ViewModels
 
             BuWizzOutputLevelChangedCommand = new SafeCommand<int>(level => ChangeOutputLevel(level, _buwizzDevices));
             BuWizz2OutputLevelChangedCommand = new SafeCommand<int>(level => ChangeOutputLevel(level, _buwizz2Devices));
+            ToggleRecordingCommand = new SafeCommand(async () => await ToggleRecordingAsync());
+            SaveRecordingCommand = new SafeCommand(async () => await SaveRecordingAsync());
         }
 
         public Creation Creation { get; }
@@ -88,7 +103,7 @@ namespace BrickController2.UI.ViewModels
         public bool HasBuWizzDevice => _buwizzDevices.Count > 0;
         public bool HasBuWizz2Device => _buwizz2Devices.Count > 0;
 
-        public bool CanUseRoadFeedback => _hapticService.IsSupported && _roadFeedbackProcessors.Count > 0;
+        public bool CanUseRoadFeedback => _hapticService.IsSupported && _roadFeedbackDevice != null;
 
         public bool IsRoadFeedbackEnabled
         {
@@ -123,6 +138,27 @@ namespace BrickController2.UI.ViewModels
             }
         }
 
+        public int RoadFeedbackThreshold
+        {
+            get => _roadFeedbackThreshold;
+            set
+            {
+                if (_roadFeedbackThreshold != value)
+                {
+                    _roadFeedbackThreshold = value;
+                    _preferencesService.Set(RoadFeedbackThresholdKey, value, PreferencesSection);
+                    RaisePropertyChanged();
+                }
+            }
+        }
+
+        public double RoadFeedbackLevel { get; private set; }
+
+        public bool HasUnsavedRecording => !_motionRecorder.IsRecording && _motionRecorder.HasSamples;
+        public string RecordingButtonText => Translate(_motionRecorder.IsRecording ? "StopRecording" : "RecordSensorData");
+
+        public ICommand ToggleRecordingCommand { get; }
+        public ICommand SaveRecordingCommand { get; }
         public ICommand BuWizzOutputLevelChangedCommand { get; }
         public ICommand BuWizz2OutputLevelChangedCommand { get; }
 
@@ -149,9 +185,9 @@ namespace BrickController2.UI.ViewModels
 
             _gameControllerService.GameControllerEvent += GameControllerEventHandler!;
 
-            foreach (var device in _roadFeedbackProcessors.Keys)
+            if (_roadFeedbackDevice != null)
             {
-                device.AccelerationReceived += OnAccelerationReceived;
+                _roadFeedbackDevice.MotionSampleReceived += OnMotionSampleReceived;
             }
 
             _connectionTokenSource = new CancellationTokenSource();
@@ -164,12 +200,14 @@ namespace BrickController2.UI.ViewModels
 
             _gameControllerService.GameControllerEvent -= GameControllerEventHandler!;
 
-            foreach (var device in _roadFeedbackProcessors.Keys)
+            if (_roadFeedbackDevice != null)
             {
-                device.AccelerationReceived -= OnAccelerationReceived;
+                _roadFeedbackDevice.MotionSampleReceived -= OnMotionSampleReceived;
             }
 
             _hapticService.Cancel();
+            _motionRecorder.Stop();
+            RaiseRecordingChanged();
 
             _playLogic.StopPlay();
 
@@ -204,7 +242,7 @@ namespace BrickController2.UI.ViewModels
 
                     if (device.HasAccelerometer)
                     {
-                        _roadFeedbackProcessors[device] = new RoadFeedbackProcessor();
+                        _roadFeedbackDevice ??= device;
                     }
                 }
             }
@@ -353,14 +391,68 @@ namespace BrickController2.UI.ViewModels
             }
         }
 
-        private void OnAccelerationReceived(Device device, Vector3 acceleration)
+        private void OnMotionSampleReceived(MotionSample sample)
         {
-            var intensity = _roadFeedbackProcessors[device].Process(acceleration) * _roadFeedbackScale / 100F;
+            var feedback = _roadFeedbackProcessor.Process(sample, _roadFeedbackThreshold / 100F * RoadFeedbackMaxLevel);
+            _motionRecorder.Add(sample, feedback);
 
-            if (_isRoadFeedbackEnabled && intensity > 0)
+            if (!_isRoadFeedbackEnabled)
             {
-                _hapticService.Vibrate(Math.Min(intensity, 1F), VibrationDuration);
+                _roadFeedbackPlayer.Stop();
+                return;
             }
+
+            _roadFeedbackPlayer.Play(feedback, sample, _roadFeedbackScale / 100F);
+
+            if (sample.TimestampMs - _roadFeedbackLevelTimestamp >= RoadFeedbackLevelUpdateMs)
+            {
+                _roadFeedbackLevelTimestamp = sample.TimestampMs;
+                RoadFeedbackLevel = Math.Min(feedback.Level / RoadFeedbackMaxLevel, 1F);
+                RaisePropertyChanged(nameof(RoadFeedbackLevel));
+            }
+        }
+
+        private async Task ToggleRecordingAsync()
+        {
+            if (_motionRecorder.IsRecording)
+            {
+                _motionRecorder.Stop();
+                RaiseRecordingChanged();
+                await SaveRecordingAsync();
+            }
+            else
+            {
+                _motionRecorder.Start();
+                RaiseRecordingChanged();
+            }
+        }
+
+        private async Task SaveRecordingAsync()
+        {
+            if (!_motionRecorder.HasSamples)
+            {
+                return;
+            }
+
+            // The file picker sends the app to the background, which stops playing and disconnects the devices until it is closed
+            try
+            {
+                if (await _fileSaveService.SaveAsync($"BrickController2-sensors-{DateTime.Now:yyyy-MM-dd-HHmmss}.csv", "text/csv", _motionRecorder.ToCsv()))
+                {
+                    _motionRecorder.Clear();
+                    RaiseRecordingChanged();
+                }
+            }
+            catch (Exception)
+            {
+                // The recording is kept, so the save button stays visible to try again
+            }
+        }
+
+        private void RaiseRecordingChanged()
+        {
+            RaisePropertyChanged(nameof(RecordingButtonText));
+            RaisePropertyChanged(nameof(HasUnsavedRecording));
         }
 
         private void GameControllerEventHandler(object sender, GameControllerEventArgs e)
