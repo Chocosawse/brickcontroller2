@@ -67,7 +67,7 @@ namespace BrickController2.BusinessLogic
         {
             lock (_lock)
             {
-                var csv = new StringBuilder("time_ms,acc_x_g,acc_y_g,acc_z_g,speed,velocity_1,velocity_2,velocity_3,velocity_4,output_1,output_2,output_3,output_4,output_a,output_b,level_g,impact,texture\n");
+                var csv = new StringBuilder("time_ms,acc_x_g,acc_y_g,acc_z_g,speed,velocity_1,velocity_2,velocity_3,velocity_4,output_1,output_2,output_3,output_4,output_a,output_b,level_g,background,strength,prominence\n");
 
                 foreach (var (sample, feedback) in _samples)
                 {
@@ -81,7 +81,7 @@ namespace BrickController2.BusinessLogic
                     };
                     values.AddRange(sample.MotorVelocities.Cast<object>());
                     values.AddRange(sample.Outputs.Cast<object>());
-                    values.AddRange(new object[] { feedback.Level, feedback.Impact, feedback.Texture });
+                    values.AddRange(new object[] { feedback.Level, feedback.Background, feedback.Strength, feedback.Prominence });
 
                     csv.Append(string.Join(',', values.Select(v => string.Format(CultureInfo.InvariantCulture, "{0:0.####}", v)))).Append('\n');
                 }

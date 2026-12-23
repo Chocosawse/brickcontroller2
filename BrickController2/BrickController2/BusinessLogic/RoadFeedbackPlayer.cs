@@ -6,28 +6,29 @@ using System.Collections.Generic;
 namespace BrickController2.BusinessLogic
 {
     /// <summary>
-    /// Plays a sharp pulse for impacts and a continuous stream of irregular ticks for road texture.
+    /// Plays every jolt as a pulse shaped by its strength and prominence, and fills the time until the next one with the roughness of the road.
     /// </summary>
     public class RoadFeedbackPlayer
     {
-        // The pattern outlasts its refresh, so that late samples do not interrupt the texture
-        private const int PatternLengthMs = 400;
-        private const int PatternRefreshMs = 200;
-        private const float RefreshStrengthChange = 0.15f;
+        // Outlasts the 50ms sample interval, so that late samples do not interrupt the vibration
+        private const int FillLengthMs = 150;
 
-        // Silence after an impact, so that it is not perceived as one of the ticks
-        private const int ImpactIsolationMs = 220;
+        private const int MinPulseMs = 8;
+        private const int MaxPulseMs = 60;
+        private const int MaxSilenceMs = 220;
 
-        private const int TickLengthMs = 8;
-        private const float SlowTickIntervalMs = 50;
-        private const float FastTickIntervalMs = 18;
+        private const float SlowTickIntervalMs = 45;
+        private const float FastTickIntervalMs = 16;
+
+        // The rebound of a jolt is about as strong as the jolt itself, only a stronger one is played on its own
+        private const float InterruptingStrengthRatio = 1.3f;
 
         private readonly IHapticService _hapticService;
         private readonly Random _random = new Random();
 
-        private long _impactEndMs;
-        private long _patternStartMs;
-        private float _patternStrength;
+        private long _pulseEndMs;
+        private float _pulseStrength;
+        private bool _isPlaying;
 
         public RoadFeedbackPlayer(IHapticService hapticService)
         {
@@ -37,62 +38,66 @@ namespace BrickController2.BusinessLogic
         public void Play(RoadFeedback feedback, MotionSample sample, float scale)
         {
             var now = sample.TimestampMs;
-            var impact = Math.Min(feedback.Impact * scale, 1f);
-            var texture = Math.Min(feedback.Texture * scale, 1f);
+            var strength = Math.Min(feedback.Strength * scale, 1f);
+            var background = Math.Min(feedback.Background * scale, 1f);
 
-            if (impact > 0)
-            {
-                _hapticService.PlayImpact(impact);
-                _impactEndMs = now + ImpactIsolationMs;
-                _patternStrength = 0;
-                return;
-            }
-
-            if (now < _impactEndMs)
+            if (now < _pulseEndMs && strength < _pulseStrength * InterruptingStrengthRatio)
             {
                 return;
             }
 
-            if (texture <= 0)
+            if (strength <= 0 && background <= 0)
             {
                 Stop();
                 return;
             }
 
-            if (_patternStrength <= 0 ||
-                now - _patternStartMs >= PatternRefreshMs ||
-                Math.Abs(texture - _patternStrength) > RefreshStrengthChange)
+            // A prominent jolt becomes a longer pulse with silence around it, the others blend into each other
+            var emphasis = strength * feedback.Prominence;
+            var pulseLength = MinPulseMs + (int)((MaxPulseMs - MinPulseMs) * emphasis);
+            var silence = (int)(MaxSilenceMs * emphasis);
+
+            var ticks = new List<HapticTick>();
+            if (strength > 0)
             {
-                _hapticService.PlayTexture(CreateTexture(texture, sample.Speed));
-                _patternStartMs = now;
-                _patternStrength = texture;
+                ticks.Add(new HapticTick(pulseLength, silence + GetPause(sample.Speed), strength));
+                _pulseEndMs = now + pulseLength + silence;
+                _pulseStrength = strength;
             }
+
+            if (background > 0)
+            {
+                AddFill(ticks, background, sample.Speed);
+            }
+
+            _hapticService.Play(ticks);
+            _isPlaying = true;
         }
 
         public void Stop()
         {
-            if (_patternStrength > 0)
+            if (_isPlaying)
             {
                 _hapticService.Cancel();
-                _patternStrength = 0;
+                _isPlaying = false;
             }
         }
 
-        private IReadOnlyList<HapticTick> CreateTexture(float strength, float speed)
+        private void AddFill(List<HapticTick> ticks, float strength, float speed)
         {
-            // Bumps of the road follow each other faster at higher speed
-            var interval = SlowTickIntervalMs + (FastTickIntervalMs - SlowTickIntervalMs) * speed;
-            var ticks = new List<HapticTick>();
-
-            for (var length = 0; length < PatternLengthMs;)
+            for (var length = 0; length < FillLengthMs;)
             {
-                // Regular ticks would be felt as a hum
-                var pause = (int)(interval * (0.7f + 0.6f * _random.NextSingle())) - TickLengthMs;
-                ticks.Add(new HapticTick(TickLengthMs, pause, strength * (0.6f + 0.4f * _random.NextSingle())));
-                length += TickLengthMs + pause;
+                var pause = GetPause(speed);
+                ticks.Add(new HapticTick(MinPulseMs, pause, strength * (0.6f + 0.4f * _random.NextSingle())));
+                length += MinPulseMs + pause;
             }
+        }
 
-            return ticks;
+        private int GetPause(float speed)
+        {
+            // Bumps of the road follow each other faster at higher speed. Regular ticks would be felt as a hum.
+            var interval = SlowTickIntervalMs + (FastTickIntervalMs - SlowTickIntervalMs) * speed;
+            return (int)(interval * (0.7f + 0.6f * _random.NextSingle())) - MinPulseMs;
         }
     }
 }

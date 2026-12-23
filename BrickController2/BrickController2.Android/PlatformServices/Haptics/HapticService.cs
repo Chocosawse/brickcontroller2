@@ -15,10 +15,6 @@ namespace BrickController2.Droid.PlatformServices.Haptics
         private const int MaxAmplitude = 255;
         private const int MinDurationMs = 5;
 
-        // The motor needs a few cycles to reach its full strength, shorter pulses feel like a tick
-        private const int MinImpactDurationMs = 25;
-        private const int MaxImpactDurationMs = 55;
-
         private readonly Vibrator? _vibrator;
         private readonly AudioAttributes? _audioAttributes;
 
@@ -44,18 +40,7 @@ namespace BrickController2.Droid.PlatformServices.Haptics
 
         public bool IsSupported => _vibrator is not null;
 
-        public void PlayImpact(float strength)
-        {
-            if (_vibrator is null)
-            {
-                return;
-            }
-
-            var duration = MinImpactDurationMs + (int)(strength * (MaxImpactDurationMs - MinImpactDurationMs));
-            PlayTexture(new[] { new HapticTick(duration, 0, strength) });
-        }
-
-        public void PlayTexture(IReadOnlyList<HapticTick> ticks)
+        public void Play(IReadOnlyList<HapticTick> ticks)
         {
             if (_vibrator is null)
             {
